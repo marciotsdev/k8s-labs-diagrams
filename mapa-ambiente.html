@@ -34,39 +34,64 @@
 </head>
 <body>
   <h1>Mapa do ambiente — k8s-labs</h1>
-  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24; a única segmentação de rede real hoje é via NetworkPolicy/Cilium dentro do k8s-backstage, entre os namespaces de estágio). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-11-24.</div>
+  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24; a única segmentação de rede real hoje é via NetworkPolicy/Cilium dentro do k8s-backstage, entre os namespaces de estágio). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-12-01.</div>
 
   <div class="cluster">
     <h2>k8s-ci <span class="tag ok">ATIVO</span></h2>
-    <div class="meta">build, scan e publicação de imagens — k3s, 3 nós, balanceados por label (role: worker)</div>
+    <div class="meta">build, scan e publicação de imagens — k3s, 4 nós, balanceados por label (role: worker). 3º worker (w3) adicionado em 01/12 só pro Longhorn (numberOfReplicas=3)</div>
     <div class="nodes">
       <div class="node"><div class="n">k8s-ci-cp</div><div class="ip">192.168.15.70</div></div>
       <div class="node"><div class="n">k8s-ci-w1</div><div class="ip">192.168.15.72</div></div>
       <div class="node"><div class="n">k8s-ci-w2</div><div class="ip">192.168.15.73</div></div>
+      <div class="node"><div class="n">k8s-ci-w3</div><div class="ip">192.168.15.84</div></div>
     </div>
     <div class="svc-row">
-      <div class="svc"><div class="t">Forgejo</div><div class="d">git + container registry — http://192.168.15.70:3000. Hospeda "backstage" (app) e, desde 20/11, "k8s-labs" (infra) — canônico, com push mirror automático pro GitHub (portfólio + backup)</div></div>
+      <div class="svc"><div class="t">Forgejo</div><div class="d">git + container registry — http://192.168.15.70:3000. Hospeda "backstage", "k8s-labs", "gitops-manifests" e "k8s-labs-diagrams" — canônico, com push mirror automático pro GitHub (portfólio + backup). Backend <b style="color:#4fd88a">Postgres HA</b> desde 29/11 (antes SQLite single-node) — ver bloco postgres-shared abaixo</div></div>
       <div class="svc"><div class="t">Pipeline backstage-build</div><div class="d">7 Tasks (clone/test/sast/sca/build/image-scan/sbom), assinatura automática via Tekton Chains. Patch de imagem (Copacetic/Chainguard) avaliado e descartado — razão no diagrama de arquitetura</div></div>
       <div class="svc"><div class="t">Pipeline iac-scan</div><div class="d">Checkov sobre Kubernetes+Ansible do k8s-labs — dispara por push no k8s-labs. Gap do Terraform e avaliação do tfsec: ver diagrama de arquitetura</div><span class="tag ok">FEITO 20/11</span></div>
       <div class="svc"><div class="t">Pipeline dast-scan</div><div class="d">OWASP ZAP baseline scan, roda aqui mas mira https://backstage.lab.local (k8s-backstage) via hostAliases — disparo manual. 1ª execução: 0 FAIL, 7 WARN</div><span class="tag ok">FEITO 20/11</span></div>
       <div class="svc"><div class="t">gVisor (RuntimeClass)</div><div class="d">isolamento extra nas Tasks test/sast/sca — não usado em build (exige SYS_ADMIN, incompatível)</div></div>
       <div class="svc"><div class="t">Renovate</div><div class="d">CronJob 1/h ainda ativo (abre PR de dependência desatualizada); Schedule novo no Semaphore (a cada 4h) validado — CronJob será suspenso após confirmar o Schedule disparando sozinho</div></div>
       <div class="svc"><div class="t">Pruner (CronJob)</div><div class="d">limpeza diária, mantém os 5 PipelineRuns mais recentes por Pipeline — libera PVCs acumuladas</div></div>
-      <div class="svc"><div class="t">kube-bench (CronJob x3, suspenso)</div><div class="d">CIS Benchmark semanal, 1 por node (cp/w1/w2) — perfil k3s-cis-1.24 (aproximação, sem cobertura exata pra k3s v1.37). Disparo real migrado pro Semaphore (platform-ops)</div><span class="tag ok">FEITO 21/11</span></div>
+      <div class="svc"><div class="t">kube-bench (CronJob x3, suspenso)</div><div class="d">CIS Benchmark semanal, 1 por node (cp/w1/w2/w3) — perfil k3s-cis-1.24 (aproximação, sem cobertura exata pra k3s v1.37). Disparo real migrado pro Semaphore (platform-ops)</div><span class="tag ok">FEITO 21/11</span></div>
       <div class="svc"><div class="t">Lynis</div><div class="d">hardening do SO (Ubuntu) via Ansible/Semaphore — índice 62/100 na linha de base, roda nos 6 nodes dos dois clusters. Será substituído pelo SCA do Wazuh após validação (não desligado ainda — ver nota no bloco Wazuh)</div><span class="tag ok">FEITO 22/11</span></div>
     </div>
   </div>
 
-  <div class="flowarrow"><span class="line"></span> workspace compartilhado via NFSv4 <span class="line"></span></div>
+  <div class="flowarrow"><span class="line"></span> workspace compartilhado — Longhorn (ativo nos pipelines) ou NFS-Ganesha (legado, em transição) <span class="line"></span></div>
 
   <div class="cluster">
-    <h2>nfs-ganesha <span class="tag ok">ATIVO</span></h2>
-    <div class="meta">storage compartilhado pro workspace Tekton — VM dedicada, 1 nó (fora do cluster k3s)</div>
+    <h2>Longhorn (storage distribuído) <span class="tag ok">ATIVO</span></h2>
+    <div class="meta">storage replicado entre os 3 workers do k8s-ci (k8s-ci-w1/w2/w3) — substitui o nfs-ganesha pro workspace Tekton. Implementado 01/12</div>
+    <div class="svc-row">
+      <div class="svc"><div class="t">StorageClass longhorn-tekton</div><div class="d">ReadWriteMany de verdade, numberOfReplicas=3 — usada nos TriggerTemplates backstage-build e iac-scan. RWX via "Share Manager" por volume (NFS-Ganesha userspace interno automático, 1 pod por volume, rescheduled sozinho se o node cair)</div><span class="tag ok">FEITO 01/12</span></div>
+      <div class="svc"><div class="t">Disco dedicado</div><div class="d">60GB por worker (scsi1, isolado do disco de SO), montado em /var/lib/longhorn. Control-plane roda o longhorn-manager mas nunca é nó de storage (sem o label create-default-disk)</div></div>
+    </div>
+  </div>
+
+  <div class="cluster">
+    <h2>nfs-ganesha <span class="tag warn">EM TRANSIÇÃO</span></h2>
+    <div class="meta">storage compartilhado legado pro workspace Tekton — VM dedicada, 1 nó (fora do cluster k3s). Mantida em paralelo até o Longhorn ser validado com mais carga/tempo, não decomissionada ainda</div>
     <div class="nodes">
       <div class="node"><div class="n">nfs-ganesha</div><div class="ip">192.168.15.77</div></div>
     </div>
     <div class="svc-row">
-      <div class="svc"><div class="t">NFS-Ganesha (FSAL VFS)</div><div class="d">exporta /srv/nfs/tekton-workspaces via NFSv4, consumido pelo k8s-ci via csi-driver-nfs. Substitui o local-path-provisioner node-afim que travava tudo em k8s-ci-w1</div></div>
+      <div class="svc"><div class="t">NFS-Ganesha (FSAL VFS)</div><div class="d">exporta /srv/nfs/tekton-workspaces via NFSv4, consumido via csi-driver-nfs. StorageClass nfs-tekton continua no repo, mas nenhum pipeline ativo usa ela desde 01/12 (trocados pro longhorn-tekton)</div></div>
+    </div>
+  </div>
+
+  <div class="cluster">
+    <h2>postgres-shared (Postgres HA) <span class="tag ok">ATIVO</span></h2>
+    <div class="meta">banco compartilhado pro lab inteiro — 3 nós standalone, fora de qualquer cluster k3s. Implementado 26/11, Forgejo migrado 29/11</div>
+    <div class="nodes">
+      <div class="node"><div class="n">postgres-shared-1</div><div class="ip">192.168.15.81 (Leader)</div></div>
+      <div class="node"><div class="n">postgres-shared-2</div><div class="ip">192.168.15.82</div></div>
+      <div class="node"><div class="n">postgres-shared-3</div><div class="ip">192.168.15.83</div></div>
+    </div>
+    <div class="svc-row">
+      <div class="svc"><div class="t">Patroni + etcd</div><div class="d">Patroni controla start/stop/promote do Postgres em cada nó; etcd (3 membros, co-localizados) decide o líder via quorum — promove automaticamente uma réplica se o líder cair</div></div>
+      <div class="svc"><div class="t">HAProxy</div><div class="d">192.168.15.81:5000 (write) / :5001 (read) — endereço fixo único, Forgejo/futuros consumidores nunca falam direto com um nó específico</div></div>
+      <div class="svc"><div class="t">Consumidores</div><div class="d">Forgejo (migrado 29/11, instância recriada do zero — sem pgloader/migração automática de dado do SQLite). Backstage continua no Postgres próprio dele — migração pendente, sem data definida</div></div>
     </div>
   </div>
 
@@ -85,7 +110,7 @@
       <div class="svc"><div class="t">Argo CD</div><div class="d">https://192.168.15.71:8443 (LoadBalancer do k3s/ServiceLB). Application "backstage" — Synced/Healthy, GitOps via repo gitops-manifests</div></div>
       <div class="svc"><div class="t">Argo CD Image Updater</div><div class="d">v1.5 (CRD ImageUpdater), namespace argocd. Monitora backstage:latest no registry do Forgejo, escreve digest novo no gitops-manifests via SSH (deploy key dedicada)</div><span class="tag ok">FEITO 23/11</span></div>
       <div class="svc"><div class="t">Backstage</div><div class="d">3 réplicas, catálogo com 1 entidade registrada, guest auth</div></div>
-      <div class="svc"><div class="t">Postgres</div><div class="d">banco dedicado, substituiu sqlite :memory: em 19/11</div></div>
+      <div class="svc"><div class="t">Postgres</div><div class="d">banco dedicado deste cluster, substituiu sqlite :memory: em 19/11 — instância própria, <b>não</b> o Postgres HA compartilhado (ver bloco postgres-shared)</div></div>
       <div class="svc"><div class="t">Ingress (Traefik)</div><div class="d">https://backstage.lab.local, TLS autoassinado</div></div>
       <div class="svc"><div class="t">Keycloak</div><div class="d">SSO real — ainda não implantado</div><span class="tag warn">PENDENTE</span></div>
       <div class="svc"><div class="t">Application "test-app"</div><div class="d">Application Argo CD + namespace próprio — app de validação usada para testar o fluxo GitOps antes do Backstage estar pronto, continua rodando (Synced/Healthy)</div></div>
@@ -140,6 +165,6 @@
     </div>
   </div>
 
-  <footer>k8s-labs — gerado via Puppeteer, 2026-11-25 (atualização 9 — RAM/agentes do Wazuh corrigidos e Application "test-app" adicionada após validação ao vivo contra docs/inventario-componentes.md)</footer>
+  <footer>k8s-labs — gerado via Puppeteer, 2026-12-01 (atualização 10 — Postgres HA compartilhado + migração do Forgejo, Longhorn implementado e 3º worker no k8s-ci, nfs-ganesha em transição; ver docs/inventario-componentes.md)</footer>
 </body>
 </html>

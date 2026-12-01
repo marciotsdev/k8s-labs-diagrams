@@ -77,7 +77,7 @@
   <p class="sub correction"><b>Nota de 2026-11-22:</b> esta página substitui por completo a versão anterior (Karpenter/KEDA/Istio no cluster "k8s-labs" de 5 nós) — aquele cluster foi desprovisionado em 2026-11-17 e seu código arquivado na tag <code>archive/k8s-labs-5-pilares-2026-11-17</code>. O conteúdo abaixo descreve o ambiente real em produção-de-lab hoje.</p>
 
   <figure>
-    <svg viewBox="0 0 940 700" role="img" aria-label="Diagrama numerado do fluxo, com a camada física do Proxmox por baixo: um único host físico 'pve' (192.168.15.7) hospeda todas as VMs na mesma rede plana (sem segmentação de rede entre elas — a única segmentação real hoje é via NetworkPolicy/Cilium dentro do k8s-backstage), formando dois clusters k3s — k8s-ci (VMs 2021/.70, 2023/.72, 2024/.73) e k8s-backstage, agora com 4 nós (2022/.71, 2026/.75, 2027/.76, 2029/.78), rodando Cilium como CNI — mais a VM standalone do Semaphore (2025/.74), a VM do NFS-Ganesha (2028/.77), duas VMs standalone de emuladores de nuvem local (MiniStack/.56 pra AWS, floci-az/.79 pra Azure) e a VM do Wazuh (SIEM, .80), com os 10 hosts do lab já conectados como agentes e o módulo SCA rodando (vai substituir o Lynis após validação, e consumir os alertas do Falco como log source quando este for implementado). 1 push no Forgejo (http://.70:3000, no k8s-ci) dispara 2 a Tekton Pipeline, que 3 é assinada pelo Tekton Chains; a imagem sai do k8s-ci e 4 o Argo CD (https://.71:8443) sincroniza no cluster k8s-backstage, com o Argo CD Image Updater monitorando a mesma imagem e escrevendo digest novo de volta no repositório via SSH; o Argo CD 5 faz o deploy do Backstage, ligado a 6 Postgres e exposto via 7 Traefik em https://backstage.lab.local. O mesmo cluster hospeda 4 namespaces de estágio (dev/qa/stage/prod), cada um com ResourceQuota/LimitRange/NetworkPolicy — base pro Crossplane (ainda pendente) provisionar infra de tamanho diferente por estágio contra os emuladores. Em paralelo, 8 o Semaphore (http://.74:3000) dispara Ansible contra os dois clusters (Renovate, kube-bench, Lynis) e contra 9 a VM nfs-ganesha, que fornece o workspace compartilhado do Tekton.">
+    <svg viewBox="0 0 940 700" role="img" aria-label="Diagrama numerado do fluxo, com a camada física do Proxmox por baixo: um único host físico 'pve' (192.168.15.7) hospeda todas as VMs na mesma rede plana (sem segmentação de rede entre elas — a única segmentação real hoje é via NetworkPolicy/Cilium dentro do k8s-backstage), formando dois clusters k3s — k8s-ci, agora com 3 workers (2021/.70 cp, 2023/.72, 2024/.73, 2035/.84), os 3 workers também servindo como nós de storage do Longhorn — e k8s-backstage, com 4 nós (2022/.71, 2026/.75, 2027/.76, 2029/.78), rodando Cilium como CNI — mais a VM standalone do Semaphore (2025/.74), a VM do NFS-Ganesha (2028/.77, em transição pro Longhorn, ainda não decomissionada), o cluster Postgres HA standalone (2032-2034/.81-.83, Patroni+etcd+HAProxy, hoje só o Forgejo migrado), duas VMs standalone de emuladores de nuvem local (MiniStack/.56 pra AWS, floci-az/.79 pra Azure) e a VM do Wazuh (SIEM, .80), com os hosts do lab já conectados como agentes e o módulo SCA rodando (vai substituir o Lynis após validação, e consumir os alertas do Falco como log source quando este for implementado). 1 push no Forgejo (http://.70:3000, no k8s-ci, backend Postgres HA desde 29/11) dispara 2 a Tekton Pipeline, que 3 é assinada pelo Tekton Chains; a imagem sai do k8s-ci e 4 o Argo CD (https://.71:8443) sincroniza no cluster k8s-backstage, com o Argo CD Image Updater monitorando a mesma imagem e escrevendo digest novo de volta no repositório via SSH; o Argo CD 5 faz o deploy do Backstage, ligado a 6 Postgres (instância própria do Backstage, não o cluster HA compartilhado) e exposto via 7 Traefik em https://backstage.lab.local. O mesmo cluster hospeda 4 namespaces de estágio (dev/qa/stage/prod), cada um com ResourceQuota/LimitRange/NetworkPolicy — base pro Crossplane (ainda pendente) provisionar infra de tamanho diferente por estágio contra os emuladores. Em paralelo, 8 o Semaphore (http://.74:3000) dispara Ansible contra os dois clusters (Renovate, kube-bench, Lynis) e contra 9 a VM nfs-ganesha, que fornece o workspace compartilhado do Tekton (em paralelo com o Longhorn, que já assumiu esse papel nos pipelines ativos).">
       <defs>
         <marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
@@ -86,7 +86,7 @@
 
       <!-- camada fisica: Proxmox, host unico, envolve tudo -->
       <rect x="6" y="4" width="928" height="684" rx="14" fill="none" stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="6 4"/>
-      <text x="22" y="22" font-size="10.5" font-weight="700" letter-spacing="0.05em" fill="var(--muted)">PROXMOX &mdash; HOST F&Iacute;SICO &Uacute;NICO (&ldquo;pve&rdquo;, 192.168.15.7, 12 VMs) &middot; https://192.168.15.7:8006</text>
+      <text x="22" y="22" font-size="10.5" font-weight="700" letter-spacing="0.05em" fill="var(--muted)">PROXMOX &mdash; HOST F&Iacute;SICO &Uacute;NICO (&ldquo;pve&rdquo;, 192.168.15.7, 15 VMs) &middot; https://192.168.15.7:8006</text>
 
       <g transform="translate(0,28)" font-family="Inter, sans-serif">
         <!-- zona platform-ops (topo, orquestra as demais) -->
@@ -107,12 +107,12 @@
 
         <!-- zona k8s-ci -->
         <rect x="20" y="140" width="480" height="230" rx="12" fill="none" stroke="var(--fg)" stroke-width="1.3"/>
-        <text x="36" y="160" font-size="10.5" font-weight="600" letter-spacing="0.04em" fill="var(--fg)">CLUSTER K8S-CI &mdash; 2021/.70(cp) 2023/.72(w1) 2024/.73(w2)</text>
+        <text x="36" y="160" font-size="10.5" font-weight="600" letter-spacing="0.04em" fill="var(--fg)">CLUSTER K8S-CI &mdash; 2021/.70(cp) 2023/.72(w1) 2024/.73(w2) 2035/.84(w3)</text>
 
         <g transform="translate(40,174)">
           <rect width="150" height="46" rx="7" fill="var(--panel-2)" stroke="var(--fg)" stroke-width="1.1"/>
           <text x="75" y="19" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--fg)">&#9638; Forgejo</text>
-          <text x="75" y="33" text-anchor="middle" font-size="8" fill="var(--muted)">http://.70:3000</text>
+          <text x="75" y="33" text-anchor="middle" font-size="7.3" fill="var(--muted)">http://.70:3000 &middot; Postgres HA</text>
         </g>
         <circle cx="26" cy="174" r="9" fill="var(--accent-2)"/>
         <text x="26" y="178" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--bg)">1</text>
@@ -161,6 +161,7 @@
         <line x1="135" y1="390" x2="135" y2="370" stroke="currentColor" stroke-width="1.2" marker-end="url(#arrow2)"/>
         <circle cx="160" cy="380" r="9" fill="var(--muted)"/>
         <text x="160" y="384" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--bg)">9</text>
+        <text x="36" y="470" font-size="7" fill="var(--accent-2)">em transi&ccedil;&atilde;o pro Longhorn (RWX, k8s-ci-w1/w2/w3) &mdash; ver mapa do ambiente</text>
 
         <!-- VMs standalone: emuladores de nuvem local -->
         <rect x="20" y="474" width="480" height="96" rx="10" fill="none" stroke="var(--fg)" stroke-width="1.2" stroke-dasharray="4 3"/>
@@ -262,6 +263,19 @@
 
         <line x1="636" y1="444" x2="896" y2="444" stroke="currentColor" stroke-width="1.1" stroke-dasharray="2 3"/>
         <text x="636" y="460" font-size="8" fill="var(--muted)">kube-bench + Lynis auditam os 4 nodes</text>
+
+        <!-- VM standalone: Postgres HA -- implementado 26/11, Forgejo migrado 29/11 -->
+        <rect x="620" y="508" width="300" height="132" rx="10" fill="none" stroke="var(--accent-2)" stroke-width="1.2"/>
+        <text x="636" y="526" font-size="10" font-weight="600" letter-spacing="0.04em" fill="var(--accent-2)">VM &mdash; POSTGRES HA (standalone, 2032-2034 &middot; .81-.83)</text>
+        <text x="636" y="540" font-size="7.3" fill="var(--muted)">Patroni + etcd (quorum/failover autom&aacute;tico) + HAProxy (.81:5000)</text>
+        <g transform="translate(636,548)">
+          <rect width="140" height="34" rx="7" fill="var(--panel-2)" stroke="var(--fg)" stroke-width="1.1"/>
+          <text x="70" y="15" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--fg)">&#128455; Postgres HA</text>
+          <text x="70" y="27" text-anchor="middle" font-size="7" fill="var(--muted)">3 n&oacute;s &middot; Leader+2 Replica</text>
+        </g>
+        <text x="636" y="606" font-size="7.3" fill="var(--accent-2)">Consumido por: Forgejo (migrado 29/11)</text>
+        <text x="636" y="617" font-size="7.3" fill="var(--muted)">Backstage continua no Postgres pr&oacute;prio dele &mdash; migra&ccedil;&atilde;o pendente</text>
+        <text x="636" y="630" font-size="7.3" fill="var(--muted)">Detalhe completo em docs/postgres-ha.md</text>
       </g>
     </svg>
     <figcaption>Numeração traça o fluxo real de entrega (1&rarr;7); a borda tracejada externa é o único host físico Proxmox — não há segmentação de rede real entre as VMs (mesma LAN plana, 192.168.15.0/24), exceto dentro do k8s-backstage, onde o Cilium aplica NetworkPolicy real entre os namespaces de estágio. O contorno laranja (platform-ops) e as linhas pontilhadas mostram a camada de automação paralela (Semaphore/Ansible), que não faz parte do fluxo de entrega em si. O Image Updater e o bloco multi-stage (dentro do k8s-backstage) e as VMs de emuladores (bloco tracejado, canto inferior esquerdo) não têm numeração — são peças de suporte/plataforma, não etapas sequenciais do fluxo de deploy. Detalhe completo de serviços está no <b>mapa do ambiente</b>; a sequência passo a passo das pipelines está no <b>fluxo de entrega</b>. Esta página cobre só o raciocínio por trás das escolhas.</figcaption>
@@ -270,9 +284,15 @@
   <h2 class="section">Decisões de arquitetura</h2>
   <div class="cards">
     <div class="card">
-      <div class="h">Storage compartilhado<span class="status ok">implementado</span></div>
-      <p>O workspace do Tekton (<code>shared-data</code>) precisa ser visível por Tasks em Pods diferentes — exige volume compartilhado entre nodes, não disco local. Escolha: VM dedicada (<code>nfs-ganesha</code>) rodando NFS-Ganesha, consumida via <code>csi-driver-nfs</code>, substituindo o <code>local-path-provisioner</code> padrão do k3s, que prendia cada PipelineRun ao node do primeiro pod. É essa troca que viabilizou o balanceamento real entre <code>k8s-ci-w1</code> e <code>k8s-ci-w2</code>.</p>
-      <p>Custo aceito: VM única é um ponto único de falha. Plano de mitigação: substituir por Longhorn (storage distribuído, replicado entre os próprios nodes) — em estudo, ver sequência de evolução do ambiente.</p>
+      <div class="h">Storage compartilhado<span class="status ok">migrado pro Longhorn 01/12</span></div>
+      <p>O workspace do Tekton (<code>shared-data</code>) precisa ser visível por Tasks em Pods diferentes — exige volume compartilhado entre nodes, não disco local. Solução original (19/11): VM dedicada (<code>nfs-ganesha</code>) rodando NFS-Ganesha via <code>csi-driver-nfs</code> — ponto único de falha externo, aceito na época.</p>
+      <p><b>2026-12-01:</b> migrado pra uma <code>StorageClass</code> baseada em Longhorn, replicada entre os 3 workers do próprio cluster (<code>numberOfReplicas=3</code> — por isso um 3º worker, <code>k8s-ci-w3</code>, foi adicionado). RWX funciona via um "Share Manager" por volume (NFS-Ganesha userspace interno, automático — mesma tecnologia de transporte, só muda quem opera: distribuído/autorrecuperável em vez de VM única manual). <code>accessModes</code> trocado pra <code>ReadWriteMany</code> de verdade (o NFS antigo "funcionava" como RWO só porque o driver não impõe afinidade real de node — o Longhorn impõe). Permissão de escrita via <code>fsGroup</code> no lugar do <code>mountPermissions</code> específico do driver NFS. NFS-Ganesha segue no ar em paralelo, decomissionamento pendente até validar o Longhorn com mais carga/tempo.</p>
+    </div>
+
+    <div class="card">
+      <div class="h">Postgres HA compartilhado<span class="status ok">implementado 26/11</span></div>
+      <p>Forgejo era single-node de verdade por causa do banco: SQLite (arquivo único, sem escrita concorrente), <code>replicaCount</code> nunca definido (default 1 do chart), <code>LoadBalancer</code> via ServiceLB do k3s amarrado ao IP do node — sem Postgres não dava nem pra cogitar 2 réplicas. Decisão: cluster de Postgres compartilhado pro lab inteiro (não só o Forgejo), 3 VMs standalone (<code>postgres-shared-1/2/3</code>), Patroni (controla start/stop/promote do Postgres) + etcd (quorum/DCS, decide o líder) + HAProxy (endereço fixo único na frente). Pausa pontual no roadmap de evolução pra implementar isso antes do Velero — backup de banco de arquivo único pelo Velero seria frágil (snapshot pode pegar escrita em andamento).</p>
+      <p>Migração do Forgejo decidida como recriação do zero (sem <code>pgloader</code>/migração automática SQLite→Postgres) — único repo real crítico (<code>k8s-labs</code>) já tinha mirror no GitHub. Achado real no processo: <code>git push</code> via HTTP com token (não senha) falha sempre nesse Forgejo, bug confirmado upstream (<a href="https://codeberg.org/forgejo/forgejo/issues/2809">forgejo#2809</a>) — automação usa sempre SSH com deploy key, nunca token HTTP. Backstage continua no Postgres dele próprio — migração fica pra depois.</p>
     </div>
 
     <div class="card">
@@ -346,7 +366,7 @@
     </div>
   </div>
 
-  <footer>k8s-labs &middot; decisões de arquitetura, atualizado 2026-11-24 &middot; fatos conferidos contra <code>docs/inventario-componentes.md</code> (levantado e validado ao vivo em 2026-11-25) &mdash; nenhuma divergência encontrada</footer>
+  <footer>k8s-labs &middot; decisões de arquitetura, atualizado 2026-12-01 &middot; fatos conferidos contra <code>docs/inventario-componentes.md</code> (levantado 2026-11-25, atualizado 2026-12-01) &mdash; nenhuma divergência encontrada</footer>
 </div>
 </body>
 </html>
