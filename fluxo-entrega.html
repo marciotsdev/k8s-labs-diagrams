@@ -184,20 +184,20 @@
     <div class="divider"></div>
     <div class="half">
       <h3>DAST (k8s-ci — pipeline separada, mira o k8s-backstage)</h3>
-      <div class="meta2">Hoje disparo <b>manual</b> — não existe webhook de "acabei de sincronizar no Argo CD" ainda (pendência registrada).</div>
+      <div class="meta2">Gatilho automático <b>implementado em 2026-12-02</b> via Cilium ClusterMesh + Argo CD Notifications — não é mais manual.</div>
       <svg width="100%" viewBox="0 0 480 170" role="img">
         <title>DAST</title>
-        <desc>O deploy real do Backstage via Argo CD deveria disparar o scan DAST automaticamente, mas hoje esse gatilho é manual — gap pendente. O ZAP ataca o endpoint real do Backstage.</desc>
+        <desc>O deploy real do Backstage via Argo CD dispara o scan DAST automaticamente: o Argo CD Notifications observa a Application backstage, e ao sincronizar com sucesso envia um webhook cross-cluster (via Cilium ClusterMesh) para o EventListener do k8s-ci, que cria o PipelineRun do ZAP contra o endpoint real do Backstage.</desc>
         <defs>
           <marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
           </marker>
         </defs>
-        <rect x="20" y="15" width="220" height="50" rx="8" fill="#161f2e" stroke="var(--gap)" stroke-width="1.5" stroke-dasharray="5 3"/>
-        <text x="130" y="35" text-anchor="middle" fill="var(--gap-text)" font-size="12.5" font-weight="700">deploy sincronizado</text>
-        <text x="130" y="52" text-anchor="middle" fill="var(--muted)" font-size="10.5">gatilho automático — não existe ainda</text>
-        <path d="M130 65 L130 100" fill="none" stroke="var(--gap)" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#a3)"/>
-        <text x="260" y="85" fill="var(--muted)" font-size="10.5">hoje: disparo manual</text>
+        <rect x="20" y="15" width="220" height="50" rx="8" fill="var(--panel)" stroke="var(--ok)" stroke-width="1.5"/>
+        <text x="130" y="35" text-anchor="middle" fill="var(--ok-text)" font-size="12.5" font-weight="700">Argo CD sync Healthy</text>
+        <text x="130" y="52" text-anchor="middle" fill="var(--muted)" font-size="10.5">Notifications dispara webhook</text>
+        <path d="M130 65 L130 100" fill="none" stroke="var(--ok)" stroke-width="1.3" marker-end="url(#a3)"/>
+        <text x="300" y="85" fill="var(--muted)" font-size="10.5">automático desde 02/12</text>
         <rect x="20" y="105" width="220" height="56" rx="6" fill="var(--panel)" stroke="var(--ok)" stroke-width="1.5"/>
         <text x="130" y="127" text-anchor="middle" fill="var(--ok-text)" font-weight="700" font-size="13">DAST — OWASP ZAP</text>
         <text x="130" y="144" text-anchor="middle" fill="var(--muted)" font-size="10.5">ataca https://backstage.lab.local</text>
@@ -208,7 +208,7 @@
   <div class="transition"><span class="line"></span> imagem backstage:latest versionada, assinada e com SBOM gerado <span class="line"></span></div>
 
   <div class="cluster">
-    <h2>k8s-backstage — GitOps e app hosting (4 nós: cp + 3 agents, CNI Cilium)</h2>
+    <h2>k8s-backstage — GitOps e app hosting (4 nós: cp + 3 agents, CNI Cilium + ClusterMesh com k8s-ci)</h2>
     <div class="meta">Argo CD Synced/Healthy, deploy real confirmado. Multi-stage (dev/qa/stage/prod) existe como namespaces isolados por ResourceQuota/LimitRange/NetworkPolicy, mas sem app deployado dentro ainda — infraestrutura pronta, não usada.</div>
     <svg width="100%" viewBox="0 0 1100 320" role="img">
       <title>GitOps e deploy do Backstage</title>
@@ -271,6 +271,6 @@
     </svg>
   </div>
 
-  <footer>k8s-labs — gerado via Puppeteer, 2026-11-25 (redesenho: diagrama SVG mostrando o mecanismo real — gatilhos, setas com o que cada uma entrega e estado atual vs. pendente — em vez de lista de nomes. Base: docs/inventario-componentes.md, validado contra o cluster vivo)</footer>
+  <footer>k8s-labs — gerado via Puppeteer, atualização 2026-12-02 (gatilho automático do DAST fechado via Cilium ClusterMesh + Argo CD Notifications. Base: docs/inventario-componentes.md, validado contra o cluster vivo)</footer>
 </body>
 </html>
