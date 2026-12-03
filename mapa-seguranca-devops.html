@@ -109,8 +109,8 @@
       <div class="tool"><div class="t">Lynis</div><div class="d">Hardening do SO via Ansible/Semaphore — ainda ativo de propósito: só será desligado depois de comparar os achados do SCA do Wazuh com o baseline (62/100), nunca antes (evita ficar sem nenhuma cobertura no intervalo)</div><span class="tag ok">FEITO</span></div>
       <div class="tool"><div class="t">Cilium (NetworkPolicy)</div><div class="d">Isolamento de rede real entre namespaces de estágio (dev/qa/stage/prod) — substituiu o Flannel, que não aplica política</div><span class="tag ok">FEITO</span></div>
       <div class="tool"><div class="t">ResourceQuota + LimitRange</div><div class="d">Isolamento de recurso por namespace de estágio — validado com teste real de rede</div><span class="tag ok">FEITO</span></div>
-      <div class="tool"><div class="t">OWASP ZAP (DAST)</div><div class="d">Pipeline "dast-scan" — ataca o Backstage já deployado de verdade, disparo manual</div><span class="tag ok">FEITO</span></div>
-      <div class="tool"><div class="t">Falco</div><div class="d">Detecção comportamental em runtime (eBPF/syscall) — alertas viram log source consumido pelo Wazuh, não dashboard isolado</div><span class="tag warn">PENDENTE</span></div>
+      <div class="tool"><div class="t">OWASP ZAP (DAST)</div><div class="d">Pipeline "dast-scan" — ataca o Backstage já deployado de verdade, gatilho automático desde 02/12 (Argo CD Notifications + webhook via Cilium ClusterMesh), sem mais disparo manual</div><span class="tag ok">FEITO</span></div>
+      <div class="tool"><div class="t">Falco</div><div class="d">Detecção comportamental em runtime (eBPF/syscall), DaemonSet nos dois clusters — alertas viram log source consumido pelo Wazuh via hostPath+localfile, não dashboard isolado</div><span class="tag ok">FEITO 02/12</span></div>
       <div class="tool"><div class="t">Wazuh — SCA + agente</div><div class="d">11 agentes conectados (Active), política CIS Ubuntu 22.04 já rodando — vai assumir o papel do Lynis após validação (CIS Benchmark do SO + compliance PCI-DSS/SOX nativo)</div><span class="tag ok">FEITO 24/11</span></div>
     </div>
   </div>
@@ -126,6 +126,6 @@
     </div>
   </div>
 
-  <footer>k8s-labs — mapa de cobertura de segurança vs. ciclo DevOps, 2026-11-24 (contagem de agentes Wazuh corrigida em 2026-11-25 após validação ao vivo). Ver <b>fluxo de entrega</b> (sequência das pipelines), <b>mapa do ambiente</b> (topologia) e <b>arquitetura</b> (porquê de cada escolha) pros outros ângulos do mesmo ambiente.</footer>
+  <footer>k8s-labs — mapa de cobertura de segurança vs. ciclo DevOps, 2026-11-24 (contagem de agentes Wazuh corrigida em 2026-11-25; atualização 2026-12-02: Falco implementado nos dois clusters e integrado ao Wazuh, DAST com gatilho automático via Cilium ClusterMesh). Ver <b>fluxo de entrega</b> (sequência das pipelines), <b>mapa do ambiente</b> (topologia) e <b>arquitetura</b> (porquê de cada escolha) pros outros ângulos do mesmo ambiente.</footer>
 </body>
 </html>

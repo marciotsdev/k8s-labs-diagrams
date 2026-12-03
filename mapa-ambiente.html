@@ -161,10 +161,10 @@
     <div class="svc-row">
       <div class="svc"><div class="t">Wazuh Manager + Indexer + Dashboard</div><div class="d">https://192.168.15.80 — all-in-one v4.14, 8 vCPU/12GB/100GB (RAM subida de 8→12GB em 24/11, heap do Indexer fixado em 4GB). 11 agentes do lab inteiro conectados (Active)</div><span class="tag ok">FEITO 24/11</span></div>
       <div class="svc"><div class="t">SCA (Security Configuration Assessment)</div><div class="d">rodando a política CIS Ubuntu 22.04 em todos os agentes — vai substituir o Lynis depois de comparar achados com o baseline (62/100)</div><span class="tag ok">FEITO 24/11</span></div>
-      <div class="svc"><div class="t">Falco → Wazuh (log source)</div><div class="d">quando o Falco for implementado (roadmap), seus alertas serão consumidos pelo Wazuh em vez de um dashboard isolado — o módulo de container do Wazuh sozinho é raso (só eventos Docker)</div><span class="tag warn">PENDENTE</span></div>
+      <div class="svc"><div class="t">Falco → Wazuh (log source)</div><div class="d">implementado 02/12 nos dois clusters (DaemonSet eBPF, modern_ebpf) — alertas gravados via hostPath e lidos pelo Wazuh Agent como localfile, classificados por regra local no Manager; o módulo de container do Wazuh sozinho é raso (só eventos Docker)</div><span class="tag ok">FEITO 02/12</span></div>
     </div>
   </div>
 
-  <footer>k8s-labs — gerado via Puppeteer, 2026-12-02 (atualização 11 — Cilium ClusterMesh entre k8s-ci e k8s-backstage, gatilho automático do DAST via Argo CD Notifications; ver docs/inventario-componentes.md)</footer>
+  <footer>k8s-labs — gerado via Puppeteer, 2026-12-02 (atualização 12 — Falco (eBPF) implementado nos dois clusters, integrado ao Wazuh como log source; ver docs/inventario-componentes.md)</footer>
 </body>
 </html>
