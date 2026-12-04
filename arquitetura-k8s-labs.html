@@ -176,7 +176,7 @@
           <text x="95" y="17" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--fg)">&#9729; floci-az</text>
           <text x="95" y="31" text-anchor="middle" font-size="7.5" fill="var(--muted)">2030 &middot; .79:4577 &middot; emula Azure</text>
         </g>
-        <text x="36" y="562" font-size="8" fill="var(--muted)">alvo do Crossplane (ProviderConfig) quando o stage 18 for implementado &mdash; ver cards abaixo</text>
+        <text x="36" y="562" font-size="8" fill="var(--muted)">alvo do Crossplane (ProviderConfig+Composition) &mdash; AWS/MiniStack implementado 03/12, Azure/floci-az pendente &mdash; ver cards abaixo</text>
 
         <!-- VM standalone: Wazuh (SIEM) -- implementado 24/11 -->
         <rect x="20" y="582" width="480" height="58" rx="10" fill="none" stroke="var(--fg)" stroke-width="1.2"/>
@@ -258,8 +258,8 @@
           <text x="28" y="14" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--fg)">prod</text>
           <text x="28" y="25" text-anchor="middle" font-size="6" fill="var(--muted)">RQ+LR+NP</text>
         </g>
-        <text x="636" y="412" font-size="7.3" fill="var(--muted)">Crossplane por estágio (ProviderConfig namespaced):</text>
-        <text x="636" y="422" font-size="7.3" fill="var(--accent)">AWS/MiniStack confirmado &middot; Azure/floci-az em avaliação &mdash; PENDENTE</text>
+        <text x="636" y="412" font-size="7.3" fill="var(--muted)">Crossplane por estágio (XRD+Composition namespaced):</text>
+        <text x="636" y="422" font-size="7.3" fill="var(--accent)">AWS/MiniStack implementado 03/12 &middot; Azure/floci-az em andamento</text>
 
         <line x1="636" y1="444" x2="896" y2="444" stroke="currentColor" stroke-width="1.1" stroke-dasharray="2 3"/>
         <text x="636" y="460" font-size="8" fill="var(--muted)">kube-bench + Lynis auditam os 4 nodes</text>
@@ -351,6 +351,14 @@
     </div>
 
     <div class="card">
+      <div class="h">Crossplane — lado AWS/MiniStack (ProviderConfig + XRD/Composition)<span class="status ok">implementado 03/12</span></div>
+      <p>Core do Crossplane (<code>v2.5.0</code>) instalado no <code>k8s-backstage</code>, junto do Argo CD (mesmo padrão do fluxo de entrega: Claim/XR na wave -1, Deployment na wave 0). Providers via CR (pacote OCI, não Helm): <code>provider-family-aws</code>, <code>provider-aws-s3</code>, <code>provider-aws-dynamodb</code>, <code>provider-http</code> (reservado pro floci-az).</p>
+      <p><b>3 bugs reais em camadas pra validar o primeiro recurso (Bucket S3).</b> (1) <code>endpoint.services</code> ausente no <code>ProviderConfig</code> — sem essa lista o override de endpoint não vale pra nenhum serviço, e a chamada caía na AWS real (aceito sem erro pelo <code>kubectl apply</code>, mesma classe do bug do Falco); sintoma era <code>403 InvalidAccessKeyId</code> com formato de erro real da AWS — confirmado comparando com o MiniStack, que testado via <code>curl</code> com auth totalmente inválida NUNCA devolve 403. (2) O <code>S3 Control</code> (usado pra ler/gravar tags do bucket) monta o endpoint como <code>&lt;account-id&gt;.&lt;host&gt;</code> sempre — impossível com IP puro como host. (3) Resolvido com uma zona DNS nova no CoreDNS (<code>coredns-custom</code>, mecanismo oficial de extensão do k3s, nunca editando o ConfigMap <code>coredns</code> gerenciado) mapeando <code>ministack.local</code>/<code>000000000000.ministack.local</code> (account ID fallback do MiniStack pra credencial não-numérica) pro IP real.</p>
+      <p><b>Composition/XRD exigiu sintaxe v2, bem diferente de tutoriais v1</b>: modo <code>Pipeline</code> com uma Function (<code>function-patch-and-transform</code>) obrigatório; XRD <code>scope: Namespaced</code> substitui o padrão "Claim" separada; <code>writeConnectionSecretToRef</code> precisa ser declarado à mão no schema (removido da injeção automática no v2); e o recurso composto (<code>Bucket</code>) precisou do grupo CRD paralelo namespaced (<code>s3.aws.m.upbound.io</code>, não o legado Cluster-scoped <code>s3.aws.upbound.io</code>) com um <code>ClusterProviderConfig</code> dedicado (kind diferente do <code>ProviderConfig</code> cru).</p>
+      <p>Validado de ponta a ponta: XR de teste atingiu <code>Ready: True</code>/<code>Synced: True</code>, bucket real confirmado na listagem do MiniStack, Secret de conexão com <code>bucket_name</code>/<code>bucket_region</code> corretos — fecha o padrão XR → Secret → Deployment do desenho original.</p>
+    </div>
+
+    <div class="card">
       <div class="h">Argo CD Image Updater — write-back via SSH<span class="status ok">implementado 23/11</span></div>
       <p>Estratégia <code>digest</code>, não <code>semver</code>: o Tekton sempre publica a mesma tag fixa (<code>:latest</code>), então só o conteúdo por trás dela muda. Write-back via Git (mantém a filosofia do projeto: Argo CD só compara Git vs. cluster, nunca aplica direto).</p>
       <p>HTTP não foi opção: o método <code>git:secret:</code> do Image Updater v1.5 só reconhece <code>https://</code> ou SSH — nunca <code>http://</code> puro (confirmado lendo o código-fonte do provider), e o Forgejo deste lab não tem TLS. Solução: deploy key dedicada, só com escrita no <code>gitops-manifests</code>, via porta 2222.</p>
@@ -363,9 +371,9 @@
     </div>
 
     <div class="card">
-      <div class="h">Emuladores de nuvem local (MiniStack / floci-az)<span class="status warn">pendente de integração</span></div>
-      <p>Base pro Crossplane validar infra de tamanhos diferentes por estágio sem custo real de cloud. AWS via MiniStack confirmado por pesquisa (<code>provider-family-aws</code> + <code>provider-aws-s3</code>/<code>dynamodb</code>, <code>v2.10.0</code>) — falta só confirmar suporte a endpoint customizado na prática.</p>
-      <p>Azure via floci-az tem um bloqueio real: os providers Azure oficiais da Crossplane (Upjet, embrulham o <code>azurerm</code> do Terraform) só falam com o Azure Resource Manager real + Azure AD, sem campo de endpoint customizável — e o floci-az não é um emulador de ARM. Caminho em avaliação: provider genérico <code>provider-http</code> chamando a API própria do floci-az diretamente, em vez de fingir que ele é Azure de verdade.</p>
+      <div class="h">Emuladores de nuvem local (MiniStack / floci-az)<span class="status warn">AWS feito, Azure em andamento</span></div>
+      <p>Base pro Crossplane validar infra de tamanhos diferentes por estágio sem custo real de cloud. AWS via MiniStack <b>implementado e validado em 03/12</b> (<code>provider-family-aws</code> + <code>provider-aws-s3</code>/<code>dynamodb</code>, <code>v2.10.0</code> — ver card dedicado do Crossplane acima).</p>
+      <p>Azure via floci-az tem um bloqueio real: os providers Azure oficiais da Crossplane (Upjet, embrulham o <code>azurerm</code> do Terraform) só falam com o Azure Resource Manager real + Azure AD, sem campo de endpoint customizável — e o floci-az não é um emulador de ARM, e sim da API de <b>dados</b> do Cosmos DB (<code>/dbs</code>, confirmado via <code>curl</code> exploratório — payload idêntico ao do Cosmos DB Emulator oficial). Achado que simplifica a integração: diferente do emulador oficial (exige assinatura HMAC por request), esta instância do floci-az <b>aceita requisição sem autenticação nenhuma</b> — torna o <code>provider-http</code> (já instalado, Healthy) genuinamente viável sem lidar com assinatura dinâmica. Composition/Claim ainda não desenhada.</p>
     </div>
 
     <div class="card">
@@ -381,7 +389,7 @@
     </div>
   </div>
 
-  <footer>k8s-labs &middot; decisões de arquitetura, atualizado 2026-12-02 &middot; fatos conferidos contra <code>docs/inventario-componentes.md</code> (levantado 2026-11-25, atualizado 2026-12-01) &mdash; nenhuma divergência encontrada</footer>
+  <footer>k8s-labs &middot; decisões de arquitetura, atualizado 2026-12-03 &middot; fatos conferidos contra <code>docs/inventario-componentes.md</code> (levantado 2026-11-25, atualizado 2026-12-01) &mdash; nenhuma divergência encontrada</footer>
 </div>
 </body>
 </html>

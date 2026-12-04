@@ -96,7 +96,7 @@
     <div class="row">
       <div class="tool"><div class="t">Argo CD + Image Updater</div><div class="d">GitOps — detecta digest novo, sincroniza (sync manual hoje)</div><span class="tag ok">FEITO</span></div>
       <div class="tool"><div class="t">Kyverno</div><div class="d">Instalado no cluster, mas não aplicado especificamente a este fluxo ainda</div><span class="tag warn">PARCIAL</span></div>
-      <div class="tool"><div class="t">Crossplane (wave -1)</div><div class="d">Provisionamento declarativo de infra antes do deploy do app — stage 18, em andamento</div><span class="tag warn">PENDENTE</span></div>
+      <div class="tool"><div class="t">Crossplane (wave -1)</div><div class="d">Provisionamento declarativo de infra antes do deploy do app — lado AWS/MiniStack implementado (ProviderConfig + XRD/Composition v2, validado ponta a ponta 03/12); Azure/floci-az pendente</div><span class="tag warn">PARCIAL</span></div>
       <div class="tool"><div class="t">Argo Rollouts / Istio</div><div class="d">Canary/blue-green + mesh — arquitetura-alvo (ver fluxo GitOps), não implementado no cluster atual</div><span class="tag warn">PENDENTE</span></div>
     </div>
   </div>
@@ -126,6 +126,6 @@
     </div>
   </div>
 
-  <footer>k8s-labs — mapa de cobertura de segurança vs. ciclo DevOps, 2026-11-24 (contagem de agentes Wazuh corrigida em 2026-11-25; atualização 2026-12-02: Falco implementado nos dois clusters e integrado ao Wazuh, DAST com gatilho automático via Cilium ClusterMesh). Ver <b>fluxo de entrega</b> (sequência das pipelines), <b>mapa do ambiente</b> (topologia) e <b>arquitetura</b> (porquê de cada escolha) pros outros ângulos do mesmo ambiente.</footer>
+  <footer>k8s-labs — mapa de cobertura de segurança vs. ciclo DevOps, 2026-11-24 (contagem de agentes Wazuh corrigida em 2026-11-25; atualização 2026-12-02: Falco implementado nos dois clusters e integrado ao Wazuh, DAST com gatilho automático via Cilium ClusterMesh; atualização 2026-12-03: Crossplane, lado AWS/MiniStack implementado e validado ponta a ponta). Ver <b>fluxo de entrega</b> (sequência das pipelines), <b>mapa do ambiente</b> (topologia) e <b>arquitetura</b> (porquê de cada escolha) pros outros ângulos do mesmo ambiente.</footer>
 </body>
 </html>
