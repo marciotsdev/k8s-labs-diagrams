@@ -176,7 +176,7 @@
           <text x="95" y="17" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--fg)">&#9729; floci-az</text>
           <text x="95" y="31" text-anchor="middle" font-size="7.5" fill="var(--muted)">2030 &middot; .79:4577 &middot; emula Azure</text>
         </g>
-        <text x="36" y="562" font-size="8" fill="var(--muted)">alvo do Crossplane (ProviderConfig+Composition) &mdash; AWS/MiniStack implementado 03/12, Azure/floci-az pendente &mdash; ver cards abaixo</text>
+        <text x="36" y="562" font-size="8" fill="var(--muted)">alvo do Crossplane (ProviderConfig+Composition) &mdash; AWS/MiniStack (03/12) e Azure/floci-az (05/12) implementados &mdash; ver cards abaixo</text>
 
         <!-- VM standalone: Wazuh (SIEM) -- implementado 24/11 -->
         <rect x="20" y="582" width="480" height="58" rx="10" fill="none" stroke="var(--fg)" stroke-width="1.2"/>
@@ -259,7 +259,7 @@
           <text x="28" y="25" text-anchor="middle" font-size="6" fill="var(--muted)">RQ+LR+NP</text>
         </g>
         <text x="636" y="412" font-size="7.3" fill="var(--muted)">Crossplane por estágio (XRD+Composition namespaced):</text>
-        <text x="636" y="422" font-size="7.3" fill="var(--accent)">AWS/MiniStack implementado 03/12 &middot; Azure/floci-az em andamento</text>
+        <text x="636" y="422" font-size="7.3" fill="var(--accent)">AWS/MiniStack (03/12) e Azure/floci-az (05/12) implementados</text>
 
         <line x1="636" y1="444" x2="896" y2="444" stroke="currentColor" stroke-width="1.1" stroke-dasharray="2 3"/>
         <text x="636" y="460" font-size="8" fill="var(--muted)">kube-bench + Lynis auditam os 4 nodes</text>
@@ -359,6 +359,13 @@
     </div>
 
     <div class="card">
+      <div class="h">Crossplane — lado Azure/floci-az (provider-http)<span class="status ok">implementado 05/12</span></div>
+      <p><code>provider-http</code> (genérico, já instalado desde 03/12) chama a API de dados do Cosmos DB mockada pelo floci-az (<code>http://192.168.15.79:4577</code>) — sem fingir que é Azure de verdade, é integração HTTP genérica mesmo (decisão já tomada em 02/12, ver card dos emuladores). Mesmo padrão dual-group do provider-aws-s3 se repete aqui: grupo legado Cluster-scoped (<code>http.crossplane.io</code>) vs. o paralelo namespaced (<code>http.m.crossplane.io</code>), com o <code>providerConfigRef</code> default das Requests namespaced esperando <code>ClusterProviderConfig</code>/<code>default</code> (confirmado via <code>kubectl describe mrd</code>, mesmo diagnóstico usado no lado AWS). Credenciais: <code>source: None</code> — o floci-az não exige autenticação nenhuma.</p>
+      <p><b>Achado específico do provider-http</b>: as <code>mappings[]</code> do recurso <code>Request</code> (campos <code>url</code>/<code>body</code>) usam expressões <b>jq</b>, não Go template — ex. <code>url: .payload.baseUrl + "/" + .payload.body.id</code>, confirmado lendo o exemplo oficial do repo. O <code>{{ nome:namespace:key }}</code> só existe pra outra coisa (placeholder de Secret em <code>body</code>/<code>headers</code>), sintaxe totalmente separada da leitura de <code>payload</code>.</p>
+      <p>Diferente do lado AWS, essa implementação saiu limpa de primeira — validada em 2 camadas: um <code>Request</code> cru de teste (CREATE/OBSERVE/REMOVE batendo em <code>/dbs</code>, <code>Ready</code>/<code>Synced: True</code> na primeira tentativa, resposta real do Cosmos DB mock com <code>_rid</code>/<code>_etag</code>), e depois a XRD/Composition reais (<code>XCosmosDatabase</code>, mesmo padrão v2 <code>Namespaced</code> do <code>XS3Bucket</code>) — único campo que varia por XR é <code>spec.databaseName</code>, patchado pro <code>payload.body</code> via transform <code>string.Format</code>. XR de teste atingiu <code>Ready/Synced/Responsive: True</code>, Secret de conexão com a resposta JSON real do banco. Com isso, os dois lados do Crossplane (AWS e Azure) estão completos e validados ponta a ponta.</p>
+    </div>
+
+    <div class="card">
       <div class="h">Argo CD Image Updater — write-back via SSH<span class="status ok">implementado 23/11</span></div>
       <p>Estratégia <code>digest</code>, não <code>semver</code>: o Tekton sempre publica a mesma tag fixa (<code>:latest</code>), então só o conteúdo por trás dela muda. Write-back via Git (mantém a filosofia do projeto: Argo CD só compara Git vs. cluster, nunca aplica direto).</p>
       <p>HTTP não foi opção: o método <code>git:secret:</code> do Image Updater v1.5 só reconhece <code>https://</code> ou SSH — nunca <code>http://</code> puro (confirmado lendo o código-fonte do provider), e o Forgejo deste lab não tem TLS. Solução: deploy key dedicada, só com escrita no <code>gitops-manifests</code>, via porta 2222.</p>
@@ -371,9 +378,9 @@
     </div>
 
     <div class="card">
-      <div class="h">Emuladores de nuvem local (MiniStack / floci-az)<span class="status warn">AWS feito, Azure em andamento</span></div>
+      <div class="h">Emuladores de nuvem local (MiniStack / floci-az)<span class="status ok">AWS e Azure implementados</span></div>
       <p>Base pro Crossplane validar infra de tamanhos diferentes por estágio sem custo real de cloud. AWS via MiniStack <b>implementado e validado em 03/12</b> (<code>provider-family-aws</code> + <code>provider-aws-s3</code>/<code>dynamodb</code>, <code>v2.10.0</code> — ver card dedicado do Crossplane acima).</p>
-      <p>Azure via floci-az tem um bloqueio real: os providers Azure oficiais da Crossplane (Upjet, embrulham o <code>azurerm</code> do Terraform) só falam com o Azure Resource Manager real + Azure AD, sem campo de endpoint customizável — e o floci-az não é um emulador de ARM, e sim da API de <b>dados</b> do Cosmos DB (<code>/dbs</code>, confirmado via <code>curl</code> exploratório — payload idêntico ao do Cosmos DB Emulator oficial). Achado que simplifica a integração: diferente do emulador oficial (exige assinatura HMAC por request), esta instância do floci-az <b>aceita requisição sem autenticação nenhuma</b> — torna o <code>provider-http</code> (já instalado, Healthy) genuinamente viável sem lidar com assinatura dinâmica. Composition/Claim ainda não desenhada.</p>
+      <p>Azure via floci-az tinha um bloqueio real: os providers Azure oficiais da Crossplane (Upjet, embrulham o <code>azurerm</code> do Terraform) só falam com o Azure Resource Manager real + Azure AD, sem campo de endpoint customizável — e o floci-az não é um emulador de ARM, e sim da API de <b>dados</b> do Cosmos DB (<code>/dbs</code>, confirmado via <code>curl</code> exploratório — payload idêntico ao do Cosmos DB Emulator oficial). Achado que simplificou a integração: diferente do emulador oficial (exige assinatura HMAC por request), esta instância do floci-az <b>aceita requisição sem autenticação nenhuma</b> — tornou o <code>provider-http</code> genuinamente viável sem lidar com assinatura dinâmica. <b>Implementado e validado em 05/12</b> (ver card dedicado do Crossplane/floci-az acima) — os dois emuladores agora têm integração Crossplane completa.</p>
     </div>
 
     <div class="card">
@@ -389,7 +396,7 @@
     </div>
   </div>
 
-  <footer>k8s-labs &middot; decisões de arquitetura, atualizado 2026-12-03 &middot; fatos conferidos contra <code>docs/inventario-componentes.md</code> (levantado 2026-11-25, atualizado 2026-12-01) &mdash; nenhuma divergência encontrada</footer>
+  <footer>k8s-labs &middot; decisões de arquitetura, atualizado 2026-12-05 &middot; fatos conferidos contra <code>docs/inventario-componentes.md</code> (levantado 2026-11-25, atualizado 2026-12-01) &mdash; nenhuma divergência encontrada</footer>
 </div>
 </body>
 </html>
