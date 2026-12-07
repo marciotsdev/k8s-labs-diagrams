@@ -82,7 +82,7 @@
     <div class="meta">Todas as etapas abaixo confirmadas rodando de verdade. gVisor isola as Tasks test/SAST/SCA (não o build — Buildah exige SYS_ADMIN, incompatível com runsc).</div>
     <svg width="100%" viewBox="0 0 1100 420" role="img">
       <title>Pipeline backstage-build no k8s-ci</title>
-      <desc>Push no repo backstage dispara um EventListener do Tekton, que roda a pipeline backstage-build: test, SAST, build, SCA, SBOM e image-scan em sequência, seguida de patch avaliado (não implementado), assinatura via Tekton Chains e publicação no registry Forgejo. Um CronJob Renovate alimenta o mesmo gatilho abrindo commits de dependência.</desc>
+      <desc>Push no repo backstage dispara um EventListener do Tekton, que roda a pipeline backstage-build: test, SAST, build, SCA, SBOM e image-scan em sequência, seguida de patch avaliado (não implementado), assinatura via Tekton Chains e publicação no registry Forgejo. Um Schedule do Semaphore (Renovate) alimenta o mesmo gatilho abrindo commits de dependência — o CronJob do cluster foi descomissionado em 06/12 por redundância.</desc>
       <defs>
         <marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -93,10 +93,10 @@
       <text x="120" y="30" text-anchor="middle" fill="var(--neutral-text)" font-size="13" font-weight="700">push</text>
       <text x="120" y="47" text-anchor="middle" fill="var(--muted)" font-size="11">repo "backstage" (git push)</text>
 
-      <rect x="260" y="10" width="200" height="50" rx="8" fill="#161f2e" stroke="var(--warn)" stroke-width="1.5"/>
-      <text x="360" y="30" text-anchor="middle" fill="var(--warn-text)" font-size="13" font-weight="700">Renovate</text>
-      <text x="360" y="47" text-anchor="middle" fill="var(--muted)" font-size="11">CronJob 1/h — abre commit de dep.</text>
-      <path d="M260 35 L220 35" fill="none" stroke="var(--warn)" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a1)"/>
+      <rect x="260" y="10" width="200" height="50" rx="8" fill="#161f2e" stroke="var(--ok)" stroke-width="1.5"/>
+      <text x="360" y="30" text-anchor="middle" fill="var(--ok-text)" font-size="13" font-weight="700">Renovate</text>
+      <text x="360" y="47" text-anchor="middle" fill="var(--muted)" font-size="11">Schedule Semaphore (4h) — abre commit de dep.</text>
+      <path d="M260 35 L220 35" fill="none" stroke="var(--ok)" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a1)"/>
 
       <rect x="450" y="90" width="200" height="50" rx="8" fill="#142235" stroke="var(--accent)" stroke-width="1.5"/>
       <text x="550" y="110" text-anchor="middle" fill="var(--accent-text)" font-size="13" font-weight="700">EventListener</text>
@@ -271,6 +271,6 @@
     </svg>
   </div>
 
-  <footer>k8s-labs — gerado via Puppeteer, atualização 2026-12-05 (Crossplane implementado: AWS/MiniStack (03/12) e Azure/floci-az via provider-http (05/12), ProviderConfig + XRD/Composition validados ponta a ponta nos dois lados; gatilho automático do DAST fechado via Cilium ClusterMesh + Argo CD Notifications desde 02/12. Base: docs/inventario-componentes.md, validado contra o cluster vivo)</footer>
+  <footer>k8s-labs — gerado via Puppeteer, atualização 2026-12-06 (Renovate/Lynis/NFS-Ganesha descomissionados — rotinas redundantes removidas, substituídos por Semaphore/Wazuh/Longhorn; atualização 2026-12-05: Crossplane implementado: AWS/MiniStack (03/12) e Azure/floci-az via provider-http (05/12), ProviderConfig + XRD/Composition validados ponta a ponta nos dois lados; gatilho automático do DAST fechado via Cilium ClusterMesh + Argo CD Notifications desde 02/12. Base: docs/inventario-componentes.md, validado contra o cluster vivo)</footer>
 </body>
 </html>
