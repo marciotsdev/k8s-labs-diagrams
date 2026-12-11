@@ -34,11 +34,11 @@
 </head>
 <body>
   <h1>Mapa do ambiente — k8s-labs</h1>
-  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24; a única segmentação de rede real hoje é via NetworkPolicy/Cilium dentro do k8s-backstage, entre os namespaces de estágio). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-12-05.</div>
+  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-12-11 — crise de disco físico (06-09/12) destruiu o k8s-ci inteiro e a ministack, reconstruídos do zero; 3º cluster (k8s-tools) novo.</div>
 
   <div class="cluster">
-    <h2>k8s-ci <span class="tag ok">ATIVO</span></h2>
-    <div class="meta">build, scan e publicação de imagens — k3s, 4 nós, balanceados por label (role: worker). 3º worker (w3) adicionado em 01/12 só pro Longhorn (numberOfReplicas=3). CNI: <b style="color:#4fd88a">Cilium 1.20.5</b> (substituiu o Flannel em 01/12 — pré-requisito do ClusterMesh com o k8s-backstage)</div>
+    <h2>k8s-ci <span class="tag ok">ATIVO (reconstruído do zero 08-09/12)</span></h2>
+    <div class="meta">build, scan e publicação de imagens — k3s, 4 nós, balanceados por label (role: worker). <b style="color:#e8c468">Crise de disco físico real em 06-09/12</b> (setores ruins no pool data02-thin) destruiu as 4 VMs — reconstruídas do zero em template cloud-init novo (9000), datastore <b style="color:#4fd88a">DATA</b> (saudável). CNI: Cilium 1.20.5 (reinstalado)</div>
     <div class="nodes">
       <div class="node"><div class="n">k8s-ci-cp</div><div class="ip">192.168.15.70</div></div>
       <div class="node"><div class="n">k8s-ci-w1</div><div class="ip">192.168.15.72</div></div>
@@ -46,52 +46,40 @@
       <div class="node"><div class="n">k8s-ci-w3</div><div class="ip">192.168.15.84</div></div>
     </div>
     <div class="svc-row">
-      <div class="svc"><div class="t">Forgejo</div><div class="d">git + container registry — http://192.168.15.70:3000. Hospeda "backstage", "k8s-labs", "gitops-manifests" e "k8s-labs-diagrams" — canônico, com push mirror automático pro GitHub (portfólio + backup). Backend <b style="color:#4fd88a">Postgres HA</b> desde 29/11 (antes SQLite single-node) — ver bloco postgres-shared abaixo</div></div>
-      <div class="svc"><div class="t">Pipeline backstage-build</div><div class="d">7 Tasks (clone/test/sast/sca/build/image-scan/sbom), assinatura automática via Tekton Chains. Patch de imagem (Copacetic/Chainguard) avaliado e descartado — razão no diagrama de arquitetura</div></div>
-      <div class="svc"><div class="t">Pipeline iac-scan</div><div class="d">Checkov sobre Kubernetes+Ansible do k8s-labs — dispara por push no k8s-labs. Gap do Terraform e avaliação do tfsec: ver diagrama de arquitetura</div><span class="tag ok">FEITO 20/11</span></div>
-      <div class="svc"><div class="t">Pipeline dast-scan</div><div class="d">OWASP ZAP baseline scan, roda aqui mas mira https://backstage.lab.local (k8s-backstage) via hostAliases — gatilho automático desde 02/12 (Argo CD Notifications → webhook cross-cluster via Cilium ClusterMesh → EventListener). 1ª execução: 0 FAIL, 7 WARN</div><span class="tag ok">FEITO 20/11, automatizado 02/12</span></div>
-      <div class="svc"><div class="t">gVisor (RuntimeClass)</div><div class="d">isolamento extra nas Tasks test/sast/sca — não usado em build (exige SYS_ADMIN, incompatível)</div></div>
-      <div class="svc"><div class="t">Renovate</div><div class="d">Abre PR de dependência desatualizada — só via Schedule do Semaphore (a cada 4h); CronJob do cluster descomissionado em 06/12 (redundante)</div><span class="tag ok">FEITO</span></div>
-      <div class="svc"><div class="t">Pruner (CronJob)</div><div class="d">limpeza diária, mantém os 5 PipelineRuns mais recentes por Pipeline — libera PVCs acumuladas</div></div>
-      <div class="svc"><div class="t">kube-bench (CronJob x3, suspenso)</div><div class="d">CIS Benchmark semanal, 1 por node (cp/w1/w2/w3) — perfil k3s-cis-1.24 (aproximação, sem cobertura exata pra k3s v1.37). Disparo real migrado pro Semaphore (platform-ops)</div><span class="tag ok">FEITO 21/11</span></div>
-      <div class="svc"><div class="t">Lynis</div><div class="d">hardening do SO (Ubuntu) via Ansible/Semaphore — índice 62/100 na linha de base, rodou nos 6 nodes dos dois clusters até 06/12. Descomissionado (substituído pelo SCA do Wazuh, comparação informal confirmada)</div><span class="tag ok">DESCOMISSIONADO 06/12</span></div>
+      <div class="svc"><div class="t">Forgejo</div><div class="d">git + container registry — http://192.168.15.70:3000. Reinstalado 09/12. Achado grande: Postgres sobreviveu com metadados intactos, mas conteúdo git e registry de imagens se perdem com o cluster — recuperados via clone local + mirror GitHub reconfigurado. Push agora via conta de serviço dedicada "git-automation" (token HTTP não funciona nesta versão)</div></div>
+      <div class="svc"><div class="t">Pipeline backstage-build</div><div class="d">test/sast/sca/build/sbom/image-scan, assinatura automática via Tekton Chains (chave nova, 10/12 — a antiga não é recuperável). Exceção documentada pra CVE-2026-139998 (react-router), sem fix compatível com a versão do Backstage</div></div>
+      <div class="svc"><div class="t">Pipeline iac-scan</div><div class="d">Checkov sobre Kubernetes+Ansible do k8s-labs — dispara por push no k8s-labs</div><span class="tag ok">ATIVO</span></div>
+      <div class="svc"><div class="t">Pipeline dast-scan</div><div class="d">OWASP ZAP baseline scan, mira https://backstage.lab.local via hostAliases — gatilho automático via Argo CD Notifications → webhook cross-cluster via Cilium ClusterMesh → EventListener (porta NodePort muda a cada reinstalação, hoje 31457)</div><span class="tag ok">ATIVO</span></div>
+      <div class="svc"><div class="t">Kyverno</div><div class="d">core + baseline de Pod Security Standards (modo Audit), <b style="color:#4fd88a">gerenciado via Argo CD</b> (vive no k8s-backstage, k8s-ci registrado como cluster externo) — primeira ferramenta neste padrão, em vez de ssh+helm install. failurePolicy: Ignore (o default Fail bloqueava criação de pods no cluster inteiro se o admission controller caísse momentaneamente)</div><span class="tag ok">NOVO 10/12</span></div>
+      <div class="svc"><div class="t">gVisor (RuntimeClass)</div><div class="d">isolamento extra nas Tasks test/sast/sca</div></div>
+      <div class="svc"><div class="t">Pruner (CronJob)</div><div class="d">limpeza diária de PipelineRuns antigos</div></div>
+      <div class="svc"><div class="t">kube-bench (CronJob x3, suspenso)</div><div class="d">CIS Benchmark, reinstalado 10/12, mesmo estado de antes</div></div>
     </div>
   </div>
 
   <div class="flowarrow"><span class="line"></span> workspace compartilhado — Longhorn (StorageClass longhorn-tekton) <span class="line"></span></div>
 
   <div class="cluster">
-    <h2>Longhorn (storage distribuído) <span class="tag ok">ATIVO</span></h2>
-    <div class="meta">storage replicado entre os 3 workers do k8s-ci (k8s-ci-w1/w2/w3) — substitui o nfs-ganesha pro workspace Tekton. Implementado 01/12</div>
+    <h2>Longhorn (storage distribuído) <span class="tag ok">ATIVO (reinstalado)</span></h2>
+    <div class="meta">storage replicado entre os 3 workers do k8s-ci — reinstalado junto com o resto do cluster em 09/12</div>
     <div class="svc-row">
-      <div class="svc"><div class="t">StorageClass longhorn-tekton</div><div class="d">ReadWriteMany de verdade, numberOfReplicas=3 — usada nos TriggerTemplates backstage-build e iac-scan. RWX via "Share Manager" por volume (NFS-Ganesha userspace interno automático, 1 pod por volume, rescheduled sozinho se o node cair)</div><span class="tag ok">FEITO 01/12</span></div>
-      <div class="svc"><div class="t">Disco dedicado</div><div class="d">60GB por worker (scsi1, isolado do disco de SO), montado em /var/lib/longhorn. Control-plane roda o longhorn-manager mas nunca é nó de storage (sem o label create-default-disk)</div></div>
-    </div>
-  </div>
-
-  <div class="cluster">
-    <h2>nfs-ganesha <span class="tag ok">DESCOMISSIONADO 06/12</span></h2>
-    <div class="meta">storage compartilhado legado pro workspace Tekton — VM dedicada, 1 nó (fora do cluster k3s). StorageClass, csi-driver-nfs e manifesto removidos do cluster/repo em 06/12; VM desligada no mesmo dia (destruição de vez ainda pendente, sem data)</div>
-    <div class="nodes">
-      <div class="node"><div class="n">nfs-ganesha</div><div class="ip">192.168.15.77</div></div>
-    </div>
-    <div class="svc-row">
-      <div class="svc"><div class="t">NFS-Ganesha (FSAL VFS)</div><div class="d">exportava /srv/nfs/tekton-workspaces via NFSv4 — nenhum pipeline usava desde 01/12 (trocados pro longhorn-tekton), formalmente descomissionado em 06/12</div></div>
+      <div class="svc"><div class="t">StorageClass longhorn-tekton</div><div class="d">ReadWriteMany real, numberOfReplicas=3 — usada nos TriggerTemplates backstage-build e iac-scan via Share Manager interno</div></div>
+      <div class="svc"><div class="t">Disco dedicado</div><div class="d">60GB por worker (scsi1), montado em /var/lib/longhorn. Control-plane nunca é nó de storage</div></div>
     </div>
   </div>
 
   <div class="cluster">
     <h2>postgres-shared (Postgres HA) <span class="tag ok">ATIVO</span></h2>
-    <div class="meta">banco compartilhado pro lab inteiro — 3 nós standalone, fora de qualquer cluster k3s. Implementado 26/11, Forgejo migrado 29/11</div>
+    <div class="meta">banco compartilhado pro lab inteiro — 3 nós standalone, <b style="color:#4fd88a">nunca afetados pela crise de disco</b> (pool diferente)</div>
     <div class="nodes">
       <div class="node"><div class="n">postgres-shared-1</div><div class="ip">192.168.15.81 (Leader)</div></div>
       <div class="node"><div class="n">postgres-shared-2</div><div class="ip">192.168.15.82</div></div>
       <div class="node"><div class="n">postgres-shared-3</div><div class="ip">192.168.15.83</div></div>
     </div>
     <div class="svc-row">
-      <div class="svc"><div class="t">Patroni + etcd</div><div class="d">Patroni controla start/stop/promote do Postgres em cada nó; etcd (3 membros, co-localizados) decide o líder via quorum — promove automaticamente uma réplica se o líder cair</div></div>
-      <div class="svc"><div class="t">HAProxy</div><div class="d">192.168.15.81:5000 (write) / :5001 (read) — endereço fixo único, Forgejo/futuros consumidores nunca falam direto com um nó específico</div></div>
-      <div class="svc"><div class="t">Consumidores</div><div class="d">Forgejo (migrado 29/11, instância recriada do zero — sem pgloader/migração automática de dado do SQLite). Backstage continua no Postgres próprio dele — migração pendente, sem data definida</div></div>
+      <div class="svc"><div class="t">Patroni + etcd</div><div class="d">Patroni controla start/stop/promote em cada nó; etcd decide o líder via quorum</div></div>
+      <div class="svc"><div class="t">HAProxy</div><div class="d">192.168.15.81:5000 (write) / :5001 (read) — endereço fixo único</div></div>
+      <div class="svc"><div class="t">Consumidores</div><div class="d">Forgejo (recriado de novo em 09/12, mesmo banco/role sobreviventes) e <b style="color:#4fd88a">Keycloak</b> (novo, 10/12). Backstage continua isolado no Postgres próprio</div></div>
     </div>
   </div>
 
@@ -99,7 +87,7 @@
 
   <div class="cluster">
     <h2>k8s-backstage <span class="tag ok">ATIVO</span></h2>
-    <div class="meta">hospeda a aplicação Backstage — k3s, 4 nós (3º worker adicionado em 23/11 pro multi-stage). CNI: <b style="color:#4fd88a">Cilium 1.20.5</b> (substituiu o Flannel embarcado do k3s em 23/11 — NetworkPolicy real exige isso, Flannel não tem motor de política). <b style="color:#4fd88a">ClusterMesh com o k8s-ci</b> desde 02/12 (identidade única cluster.id, usado pelo webhook do gatilho automático do DAST)</div>
+    <div class="meta">hospeda a aplicação Backstage + Argo CD + Crossplane — k3s, 4 nós. <b style="color:#4fd88a">Nunca afetado pela crise de disco</b>. Argo CD <b style="color:#4fd88a">estendido pra multi-cluster em 10/12</b> (k8s-ci e k8s-tools registrados como clusters externos) — substitui ssh+helm install ad-hoc por Applications com fonte Helm</div>
     <div class="nodes">
       <div class="node"><div class="n">k8s-backstage-cp</div><div class="ip">192.168.15.71</div></div>
       <div class="node"><div class="n">k8s-backstage-w1</div><div class="ip">192.168.15.75</div></div>
@@ -107,23 +95,32 @@
       <div class="node"><div class="n">k8s-backstage-w3</div><div class="ip">192.168.15.78</div></div>
     </div>
     <div class="svc-row">
-      <div class="svc"><div class="t">Argo CD</div><div class="d">https://192.168.15.71:8443 (LoadBalancer do k3s/ServiceLB). Application "backstage" — Synced/Healthy, GitOps via repo gitops-manifests</div></div>
-      <div class="svc"><div class="t">Argo CD Image Updater</div><div class="d">v1.5 (CRD ImageUpdater), namespace argocd. Monitora backstage:latest no registry do Forgejo, escreve digest novo no gitops-manifests via SSH (deploy key dedicada)</div><span class="tag ok">FEITO 23/11</span></div>
-      <div class="svc"><div class="t">Backstage</div><div class="d">3 réplicas, catálogo com 1 entidade registrada, guest auth</div></div>
-      <div class="svc"><div class="t">Postgres</div><div class="d">banco dedicado deste cluster, substituiu sqlite :memory: em 19/11 — instância própria, <b>não</b> o Postgres HA compartilhado (ver bloco postgres-shared)</div></div>
+      <div class="svc"><div class="t">Argo CD</div><div class="d">https://192.168.15.71:8443. Agora gerencia 3 clusters: in-cluster, k8s-ci (Kyverno) e k8s-tools (Keycloak)</div></div>
+      <div class="svc"><div class="t">Argo CD Image Updater</div><div class="d">write-back via Git/SSH. Achado 10/12: a Deploy Key cadastrada no Forgejo se perde a cada reinstall dele (a chave privada sobrevive, só o cadastro da pública some) — recadastrada</div></div>
+      <div class="svc"><div class="t">Backstage</div><div class="d">3 réplicas — recuperado em 10-11/12 de um ImagePullBackOff de ~3 dias (efeito colateral silencioso do rebuild do k8s-ci, registry de imagens perdido). Integração OIDC com Keycloak em validação final</div></div>
+      <div class="svc"><div class="t">Postgres</div><div class="d">banco dedicado deste cluster, não o Postgres HA compartilhado</div></div>
       <div class="svc"><div class="t">Ingress (Traefik)</div><div class="d">https://backstage.lab.local, TLS autoassinado</div></div>
-      <div class="svc"><div class="t">Keycloak</div><div class="d">SSO real — ainda não implantado</div><span class="tag warn">PENDENTE</span></div>
-      <div class="svc"><div class="t">Application "test-app"</div><div class="d">Application Argo CD + namespace próprio — app de validação usada para testar o fluxo GitOps antes do Backstage estar pronto, continua rodando (Synced/Healthy)</div></div>
-      <div class="svc"><div class="t">kube-bench (CronJob x3, suspenso)</div><div class="d">mesma auditoria CIS Benchmark, aplicada aqui também — resultado idêntico ao k8s-ci. Disparo real migrado pro Semaphore</div><span class="tag ok">FEITO 21/11</span></div>
-      <div class="svc"><div class="t">Lynis</div><div class="d">hardening do SO também aqui, via Ansible/Semaphore — mesmo índice 62/100. Descomissionado em 06/12, substituído pelo SCA do Wazuh</div><span class="tag ok">DESCOMISSIONADO 06/12</span></div>
+      <div class="svc"><div class="t">Keycloak</div><div class="d">Backend+frontend do SSO prontos e buildados (hospedado no k8s-tools, não aqui) — falta validar o login real</div><span class="tag warn">EM VALIDAÇÃO</span></div>
+      <div class="svc"><div class="t">kube-bench (CronJob x3, suspenso)</div><div class="d">mesma auditoria CIS Benchmark</div></div>
+      <div class="svc"><div class="t">Crossplane</div><div class="d">confirmado intacto (nunca precisou de rebuild) — AWS/MiniStack (XS3Bucket) e Azure/floci-az (XCosmosDatabase via provider-http), ambos validados ponta a ponta</div></div>
     </div>
-    <div class="meta" style="margin-top:14px; margin-bottom:6px;">Multi-stage (dev/qa/stage/prod) — namespaces segregados dentro deste mesmo cluster, tenant = estágio</div>
+    <div class="meta" style="margin-top:14px; margin-bottom:6px;">Multi-stage (dev/qa/stage/prod) — namespaces segregados dentro deste mesmo cluster</div>
     <div class="svc-row">
-      <div class="svc"><div class="t">dev</div><div class="d">ResourceQuota 1 cpu/1Gi (req), 2 cpu/2Gi (limit), 10 pods. LimitRange + 4x NetworkPolicy (default-deny, same-ns, dns-egress, ingress-traefik)</div><span class="tag ok">FEITO 23/11</span></div>
-      <div class="svc"><div class="t">qa</div><div class="d">ResourceQuota 2 cpu/2Gi (req), 4 cpu/4Gi (limit), 15 pods. Mesmo conjunto de NetworkPolicy</div><span class="tag ok">FEITO 23/11</span></div>
-      <div class="svc"><div class="t">stage</div><div class="d">ResourceQuota 3 cpu/3Gi (req), 6 cpu/6Gi (limit), 20 pods. Mesmo conjunto de NetworkPolicy</div><span class="tag ok">FEITO 23/11</span></div>
-      <div class="svc"><div class="t">prod</div><div class="d">ResourceQuota 4 cpu/4Gi (req), 8 cpu/8Gi (limit), 25 pods. Mesmo conjunto de NetworkPolicy</div><span class="tag ok">FEITO 23/11</span></div>
-      <div class="svc"><div class="t">Crossplane</div><div class="d">provisionamento de infra por estágio via XRD/Composition namespaced — AWS/MiniStack implementado e validado ponta a ponta (ProviderConfig + Composition cria bucket real, Secret de conexão confirmado), 03/12; Azure/floci-az implementado e validado ponta a ponta via provider-http (ClusterProviderConfig + XRD/Composition faz CRUD real contra a API data-plane do Cosmos DB mockada pelo floci-az, sem autenticação), 05/12</div><span class="tag ok">FEITO 03/12, Azure 05/12</span></div>
+      <div class="svc"><div class="t">dev / qa / stage / prod</div><div class="d">ResourceQuota + LimitRange + 4x NetworkPolicy escalonados por estágio, mesmo conjunto de regras</div></div>
+    </div>
+  </div>
+
+  <div class="cluster">
+    <h2>k8s-tools <span class="tag ok">NOVO — 10/12</span></h2>
+    <div class="meta">3º cluster k3s do lab — ferramentas de plataforma compartilhadas (identidade + futura observability). CNI: Flannel default por enquanto (sem necessidade de ClusterMesh — toda comunicação cross-cluster do lab já usa Service LoadBalancer na LAN plana). Registrado no Argo CD</div>
+    <div class="nodes">
+      <div class="node"><div class="n">k8s-tools-cp</div><div class="ip">192.168.15.85</div></div>
+      <div class="node"><div class="n">k8s-tools-w1</div><div class="ip">192.168.15.86</div></div>
+      <div class="node"><div class="n">k8s-tools-w2</div><div class="ip">192.168.15.87</div></div>
+    </div>
+    <div class="svc-row">
+      <div class="svc"><div class="t">Keycloak</div><div class="d">http://192.168.15.85:8880 (porta 80 colide com o Traefik do k3s). bitnami/keycloak 25.2.0 (imagem bitnamilegacy — Bitnami migrou o registry em 2025). Banco no Postgres HA compartilhado. Realm "backstage" + Client confidential criados. Funcional, integração com o Backstage em validação final</div><span class="tag ok">FUNCIONAL</span></div>
+      <div class="svc"><div class="t">Grafana / Prometheus / Kiali</div><div class="d">planejados, não implementados ainda</div><span class="tag warn">PENDENTE</span></div>
     </div>
   </div>
 
@@ -134,37 +131,37 @@
       <div class="node"><div class="n">semaphore-ui</div><div class="ip">192.168.15.74</div></div>
     </div>
     <div class="svc-row">
-      <div class="svc"><div class="t">Semaphore UI</div><div class="d">http://192.168.15.74:3000. Orquestra Ansible contra as demais VMs e os dois clusters (update-os, kube-bench, Renovate) via interface web — Lynis removido do catálogo em 06/12 (descomissionado). Nunca gerencia a si mesma (limitação de auto-restart)</div></div>
+      <div class="svc"><div class="t">Semaphore UI</div><div class="d">http://192.168.15.74:3000. Orquestra Ansible contra as demais VMs e os três clusters</div></div>
     </div>
   </div>
 
   <div class="cluster">
     <h2>emuladores de nuvem local <span class="tag ok">ATIVO</span></h2>
-    <div class="meta">2 VMs standalone, fora de qualquer cluster k3s — validam Crossplane/apps cloud-native sem custo real. Recriado/avaliado em 22-23/11</div>
+    <div class="meta">2 VMs standalone — validam Crossplane sem custo real. ministack recriada do zero em 08/12 (crise de disco), role Ansible reaplicada em 10/12</div>
     <div class="nodes">
       <div class="node"><div class="n">ministack</div><div class="ip">192.168.15.56</div></div>
       <div class="node"><div class="n">floci-az</div><div class="ip">192.168.15.79</div></div>
     </div>
     <div class="svc-row">
-      <div class="svc"><div class="t">MiniStack</div><div class="d">http://192.168.15.56:4566 — motor do emulador AWS (Lambda/SQS/DynamoDB/S3...). Recriado do zero (VM original destruída em 28/10 junto com o homelab-iac), código portado do GitHub</div></div>
-      <div class="svc"><div class="t">StackPort</div><div class="d">http://192.168.15.56:8080 — painel web de recursos do MiniStack (S3, DynamoDB, Lambda, SQS, IAM, EC2...)</div></div>
-      <div class="svc"><div class="t">floci-az</div><div class="d">http://192.168.15.79:4577 — emulador local de Azure (MIT, grátis sem teto de receita, diferente do Topaz). 33 serviços (Storage, Cosmos DB, SQL/Postgres/MySQL com motor real, Functions, AKS...), mas sem Front Door/CDN — diferente do LocalStack for Azure, que tem</div></div>
+      <div class="svc"><div class="t">MiniStack</div><div class="d">http://192.168.15.56:4566 — motor do emulador AWS, reprovisionado 10/12</div></div>
+      <div class="svc"><div class="t">StackPort</div><div class="d">http://192.168.15.56:8080 — painel web de recursos do MiniStack</div></div>
+      <div class="svc"><div class="t">floci-az</div><div class="d">http://192.168.15.79:4577 — emulador local de Azure (API de dados do Cosmos DB, sem autenticação)</div></div>
     </div>
   </div>
 
   <div class="cluster">
     <h2>Wazuh (SIEM) <span class="tag ok">ATIVO</span></h2>
-    <div class="meta">VM dedicada, 1 nó, fora de qualquer cluster k3s — substituiu o Lynis (SCA, descomissionado 06/12) + Loki/Fluent Bit planejado (Indexer). Decisão de 24/11: maior ganho de consolidação em vez de ferramenta por camada</div>
+    <div class="meta">VM dedicada, 1 nó, fora de qualquer cluster k3s</div>
     <div class="nodes">
       <div class="node"><div class="n">wazuh</div><div class="ip">192.168.15.80</div></div>
     </div>
     <div class="svc-row">
-      <div class="svc"><div class="t">Wazuh Manager + Indexer + Dashboard</div><div class="d">https://192.168.15.80 — all-in-one v4.14, 8 vCPU/12GB/100GB (RAM subida de 8→12GB em 24/11, heap do Indexer fixado em 4GB). 11 agentes do lab inteiro conectados (Active)</div><span class="tag ok">FEITO 24/11</span></div>
-      <div class="svc"><div class="t">SCA (Security Configuration Assessment)</div><div class="d">rodando a política CIS Ubuntu 22.04 em todos os agentes — substituiu o Lynis de vez em 06/12 (achados comparados com o baseline 62/100)</div><span class="tag ok">FEITO 24/11</span></div>
-      <div class="svc"><div class="t">Falco → Wazuh (log source)</div><div class="d">implementado 02/12 nos dois clusters (DaemonSet eBPF, modern_ebpf) — alertas gravados via hostPath e lidos pelo Wazuh Agent como localfile, classificados por regra local no Manager; o módulo de container do Wazuh sozinho é raso (só eventos Docker)</div><span class="tag ok">FEITO 02/12</span></div>
+      <div class="svc"><div class="t">Wazuh Manager + Indexer + Dashboard</div><div class="d">https://192.168.15.80. Agentes dos 4 nós novos do k8s-ci reinstalados em 10/12 (registros órfãos das VMs destruídas removidos antes)</div></div>
+      <div class="svc"><div class="t">SCA (Security Configuration Assessment)</div><div class="d">política CIS Ubuntu 22.04 em todos os agentes</div></div>
+      <div class="svc"><div class="t">Falco → Wazuh (log source)</div><div class="d">DaemonSet reinstalado no k8s-ci em 10/12, integração com o Wazuh reaplicada depois do agente existir de novo nos 4 nós</div></div>
     </div>
   </div>
 
-  <footer>k8s-labs — gerado via Puppeteer, 2026-12-06 (atualização 15 — descomissionados Renovate CronJob (rotina só via Semaphore), Lynis (substituído pelo Wazuh SCA) e NFS-Ganesha (StorageClass/driver removidos, VM desligada); atualização 14 — Crossplane: lado Azure/floci-az implementado via provider-http, validado ponta a ponta — Crossplane completo nos dois lados; ver docs/inventario-componentes.md)</footer>
+  <footer>k8s-labs — gerado via Puppeteer, 2026-12-11 (atualização 16 — crise de disco físico (06-09/12) destruiu o k8s-ci inteiro e a ministack, reconstruídos do zero; Tekton Chains+Cosign, Kyverno e cluster k8s-tools/Keycloak novos; Argo CD estendido pra multi-cluster; Forgejo/Backstage recuperados; ver docs/inventario-componentes.md)</footer>
 </body>
 </html>

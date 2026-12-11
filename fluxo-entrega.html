@@ -68,7 +68,7 @@
 </head>
 <body>
   <h1>Fluxo de entrega — k8s-labs</h1>
-  <div class="sub">Do push no Forgejo até o Backstage servindo tráfego real via Ingress TLS, e as duas pipelines de segurança que cobrem domínios diferentes (infra e aplicação viva). As caixas e setas mostram o mecanismo real — o que cada seta entrega e o que dispara cada etapa — não só a lista de nomes. Levantado e validado contra o cluster vivo em 2026-11-25 (ver docs/inventario-componentes.md).</div>
+  <div class="sub">Do push no Forgejo até o Backstage servindo tráfego real via Ingress TLS, e as duas pipelines de segurança que cobrem domínios diferentes (infra e aplicação viva). As caixas e setas mostram o mecanismo real — o que cada seta entrega e o que dispara cada etapa — não só a lista de nomes. Atualizado 2026-12-11 — o k8s-ci inteiro foi destruído e reconstruído do zero (crise de disco físico, 06-09/12); Forgejo/Tekton/Chains reinstalados, Kyverno novo (gerenciado via Argo CD). Base: docs/inventario-componentes.md.</div>
   <div class="badge">Aplicação que atravessa o fluxo: Backstage (repo "backstage" no Forgejo)</div>
   <div class="legend">
     <span><span class="sw" style="background:var(--ok)"></span>implementado / rodando</span>
@@ -79,7 +79,7 @@
 
   <div class="cluster">
     <h2>k8s-ci — pipeline de build (4 nós: cp/w1/w2/w3)</h2>
-    <div class="meta">Todas as etapas abaixo confirmadas rodando de verdade. gVisor isola as Tasks test/SAST/SCA (não o build — Buildah exige SYS_ADMIN, incompatível com runsc).</div>
+    <div class="meta">Reconstruído do zero em 08-09/12 (crise de disco físico real, pool data02-thin). Todas as etapas abaixo reinstaladas e confirmadas rodando de verdade. gVisor isola as Tasks test/SAST/SCA (não o build — Buildah exige SYS_ADMIN, incompatível com runsc).</div>
     <svg width="100%" viewBox="0 0 1100 420" role="img">
       <title>Pipeline backstage-build no k8s-ci</title>
       <desc>Push no repo backstage dispara um EventListener do Tekton, que roda a pipeline backstage-build: test, SAST, build, SCA, SBOM e image-scan em sequência, seguida de patch avaliado (não implementado), assinatura via Tekton Chains e publicação no registry Forgejo. Um Schedule do Semaphore (Renovate) alimenta o mesmo gatilho abrindo commits de dependência — o CronJob do cluster foi descomissionado em 06/12 por redundância.</desc>
@@ -93,10 +93,10 @@
       <text x="120" y="30" text-anchor="middle" fill="var(--neutral-text)" font-size="13" font-weight="700">push</text>
       <text x="120" y="47" text-anchor="middle" fill="var(--muted)" font-size="11">repo "backstage" (git push)</text>
 
-      <rect x="260" y="10" width="200" height="50" rx="8" fill="#161f2e" stroke="var(--ok)" stroke-width="1.5"/>
-      <text x="360" y="30" text-anchor="middle" fill="var(--ok-text)" font-size="13" font-weight="700">Renovate</text>
+      <rect x="260" y="10" width="200" height="50" rx="8" fill="#161f2e" stroke="var(--neutral)" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="360" y="30" text-anchor="middle" fill="var(--neutral-text)" font-size="13" font-weight="700">Renovate</text>
       <text x="360" y="47" text-anchor="middle" fill="var(--muted)" font-size="11">Schedule Semaphore (4h) — abre commit de dep.</text>
-      <path d="M260 35 L220 35" fill="none" stroke="var(--ok)" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a1)"/>
+      <path d="M260 35 L220 35" fill="none" stroke="var(--neutral)" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a1)"/>
 
       <rect x="450" y="90" width="200" height="50" rx="8" fill="#142235" stroke="var(--accent)" stroke-width="1.5"/>
       <text x="550" y="110" text-anchor="middle" fill="var(--accent-text)" font-size="13" font-weight="700">EventListener</text>
@@ -120,10 +120,10 @@
         <text x="435" y="208" text-anchor="middle" fill="var(--muted)" font-size="10.5">Tekton + Buildah</text>
         <text x="435" y="222" text-anchor="middle" fill="var(--muted)" font-size="10.5">sem gVisor</text>
 
-        <rect x="530" y="170" width="150" height="62" rx="6" fill="var(--panel)" stroke="var(--warn)" stroke-width="1.5"/>
-        <text x="605" y="192" text-anchor="middle" fill="var(--warn-text)" font-weight="700" font-size="13">SCA</text>
+        <rect x="530" y="170" width="150" height="62" rx="6" fill="var(--panel)" stroke="var(--ok)" stroke-width="1.5"/>
+        <text x="605" y="192" text-anchor="middle" fill="var(--ok-text)" font-weight="700" font-size="13">SCA</text>
         <text x="605" y="208" text-anchor="middle" fill="var(--muted)" font-size="10.5">Trivy (fs scan)</text>
-        <text x="605" y="222" text-anchor="middle" fill="var(--muted)" font-size="10.5">gVisor</text>
+        <text x="605" y="222" text-anchor="middle" fill="var(--muted)" font-size="10.5">.trivyignore p/ CVE sem fix</text>
 
         <rect x="700" y="170" width="150" height="62" rx="6" fill="var(--panel)" stroke="var(--ok)" stroke-width="1.5"/>
         <text x="775" y="192" text-anchor="middle" fill="var(--ok-text)" font-weight="700" font-size="13">SBOM</text>
@@ -148,7 +148,7 @@
 
       <rect x="390" y="320" width="200" height="56" rx="6" fill="var(--panel)" stroke="var(--ok)" stroke-width="1.5"/>
       <text x="490" y="341" text-anchor="middle" fill="var(--ok-text)" font-weight="700" font-size="13">image sign</text>
-      <text x="490" y="357" text-anchor="middle" fill="var(--muted)" font-size="10.5">Tekton Chains (Cosign)</text>
+      <text x="490" y="357" text-anchor="middle" fill="var(--muted)" font-size="10.5">Tekton Chains (Cosign) — chave nova 10/12</text>
 
       <rect x="630" y="320" width="200" height="56" rx="6" fill="var(--panel)" stroke="var(--ok)" stroke-width="1.5"/>
       <text x="730" y="341" text-anchor="middle" fill="var(--ok-text)" font-weight="700" font-size="13">registry</text>
@@ -209,7 +209,7 @@
 
   <div class="cluster">
     <h2>k8s-backstage — GitOps e app hosting (4 nós: cp + 3 agents, CNI Cilium + ClusterMesh com k8s-ci)</h2>
-    <div class="meta">Argo CD Synced/Healthy, deploy real confirmado. Multi-stage (dev/qa/stage/prod) existe como namespaces isolados por ResourceQuota/LimitRange/NetworkPolicy, mas sem app deployado dentro ainda — infraestrutura pronta, não usada.</div>
+    <div class="meta">Nunca afetado pela crise de disco. Argo CD Synced/Healthy, deploy real confirmado — recuperado em 10-11/12 de um ImagePullBackOff de ~3 dias (registry do k8s-ci perdido no rebuild). Argo CD estendido pra multi-cluster em 10/12 (gerencia Kyverno no k8s-ci e Keycloak no k8s-tools também). Multi-stage (dev/qa/stage/prod) existe como namespaces isolados, mas sem app deployado dentro ainda.</div>
     <svg width="100%" viewBox="0 0 1100 320" role="img">
       <title>GitOps e deploy do Backstage</title>
       <desc>O Argo CD Image Updater observa o registry, detecta uma imagem nova e escreve de volta no repositório gitops-manifests via SSH. O Argo CD detecta essa mudança e sincroniza a Application, que faz o Deployment do Backstage, conectado a um Postgres e exposto via Ingress TLS, além de registrar a entidade no catálogo. Crossplane está implementado (AWS/MiniStack e Azure/floci-az, ProviderConfig + XRD/Composition); Keycloak ainda está planejado mas não implementado. Os namespaces de multi-stage existem mas estão vazios.</desc>
@@ -260,9 +260,9 @@
       <text x="390" y="242" text-anchor="middle" fill="var(--ok-text)" font-weight="700" font-size="13">Crossplane</text>
       <text x="390" y="259" text-anchor="middle" fill="var(--muted)" font-size="10.5">infra sob demanda — AWS e Azure implementados</text>
 
-      <rect x="540" y="220" width="220" height="56" rx="6" fill="#161f2e" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <rect x="540" y="220" width="220" height="56" rx="6" fill="var(--panel)" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="5 3"/>
       <text x="650" y="242" text-anchor="middle" fill="var(--warn-text)" font-weight="700" font-size="13">Keycloak</text>
-      <text x="650" y="259" text-anchor="middle" fill="var(--muted)" font-size="10.5">SSO do Backstage — não instalado</text>
+      <text x="650" y="259" text-anchor="middle" fill="var(--muted)" font-size="10.5">SSO — no k8s-tools, em validação final</text>
 
       <path d="M650 198 L650 218" fill="none" stroke="var(--muted)" stroke-width="1.3" marker-end="url(#a4)"/>
       <path d="M390 198 L390 218" fill="none" stroke="var(--muted)" stroke-width="1.3" marker-end="url(#a4)"/>
@@ -271,6 +271,6 @@
     </svg>
   </div>
 
-  <footer>k8s-labs — gerado via Puppeteer, atualização 2026-12-06 (Renovate/Lynis/NFS-Ganesha descomissionados — rotinas redundantes removidas, substituídos por Semaphore/Wazuh/Longhorn; atualização 2026-12-05: Crossplane implementado: AWS/MiniStack (03/12) e Azure/floci-az via provider-http (05/12), ProviderConfig + XRD/Composition validados ponta a ponta nos dois lados; gatilho automático do DAST fechado via Cilium ClusterMesh + Argo CD Notifications desde 02/12. Base: docs/inventario-componentes.md, validado contra o cluster vivo)</footer>
+  <footer>k8s-labs — gerado via Puppeteer, atualização 2026-12-11 (crise de disco físico real destruiu o k8s-ci inteiro em 06-09/12, reconstruído do zero — Forgejo/Tekton/Chains reinstalados, chave Cosign nova; Kyverno novo, gerenciado via Argo CD; Argo CD estendido pra multi-cluster; Keycloak em validação final no cluster k8s-tools novo; Backstage recuperado de ImagePullBackOff. Base: docs/inventario-componentes.md)</footer>
 </body>
 </html>

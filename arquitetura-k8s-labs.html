@@ -86,7 +86,7 @@
 
       <!-- camada fisica: Proxmox, host unico, envolve tudo -->
       <rect x="6" y="4" width="928" height="684" rx="14" fill="none" stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="6 4"/>
-      <text x="22" y="22" font-size="10.5" font-weight="700" letter-spacing="0.05em" fill="var(--muted)">PROXMOX &mdash; HOST F&Iacute;SICO &Uacute;NICO (&ldquo;pve&rdquo;, 192.168.15.7, 15 VMs) &middot; https://192.168.15.7:8006</text>
+      <text x="22" y="22" font-size="10.5" font-weight="700" letter-spacing="0.05em" fill="var(--muted)">PROXMOX &mdash; HOST F&Iacute;SICO &Uacute;NICO (&ldquo;pve&rdquo;, 192.168.15.7, 18 VMs, 3&ordm; cluster k8s-tools novo 10/12) &middot; https://192.168.15.7:8006</text>
 
       <g transform="translate(0,28)" font-family="Inter, sans-serif">
         <!-- zona platform-ops (topo, orquestra as demais) -->
@@ -141,9 +141,9 @@
         <text x="226" y="272" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--bg)">3</text>
 
         <g transform="translate(40,268)">
-          <rect width="150" height="42" rx="7" fill="var(--panel-2)" stroke="var(--fg)" stroke-width="1.1"/>
-          <text x="75" y="17" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--fg)">&#9879; Renovate</text>
-          <text x="75" y="31" text-anchor="middle" font-size="8.5" fill="var(--muted)">PR de dependência</text>
+          <rect width="150" height="42" rx="7" fill="var(--panel-2)" stroke="var(--muted)" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <text x="75" y="17" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--muted)">&#9879; Renovate</text>
+          <text x="75" y="31" text-anchor="middle" font-size="8" fill="var(--muted)">CronJob removido 06/12 (só Semaphore)</text>
         </g>
 
         <line x1="40" y1="330" x2="230" y2="330" stroke="currentColor" stroke-width="1.1" stroke-dasharray="2 3"/>
@@ -155,9 +155,9 @@
         <g transform="translate(40,420)">
           <rect width="150" height="32" rx="7" fill="var(--panel-2)" stroke="var(--muted)" stroke-width="1.1" stroke-dasharray="3 2"/>
           <text x="75" y="14" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--muted)">&#128451; NFS-Ganesha</text>
-          <text x="75" y="26" text-anchor="middle" font-size="8" fill="var(--muted)">removido 06/12</text>
+          <text x="75" y="26" text-anchor="middle" font-size="8" fill="var(--muted)">destru&iacute;da via Terraform 09/12</text>
         </g>
-        <text x="36" y="470" font-size="7" fill="var(--accent-2)">substitu&iacute;da pelo Longhorn (RWX, k8s-ci-w1/w2/w3) &mdash; StorageClass/driver/VM removidos em 06/12 &mdash; ver mapa do ambiente</text>
+        <text x="36" y="470" font-size="7" fill="var(--accent-2)">substitu&iacute;da pelo Longhorn (RWX, k8s-ci-w1/w2/w3) &mdash; VM destru&iacute;da via Terraform em 09/12 &mdash; ver mapa do ambiente</text>
 
         <!-- VMs standalone: emuladores de nuvem local -->
         <rect x="20" y="474" width="480" height="96" rx="10" fill="none" stroke="var(--fg)" stroke-width="1.2" stroke-dasharray="4 3"/>
@@ -391,9 +391,33 @@
       <div class="h">qemu-guest-agent faltando em 4 VMs standalone<span class="status ok">corrigido 24/11</span></div>
       <p>Achado ao notar no Proxmox UI que <code>floci-az</code> e <code>wazuh</code> apareciam sem o guest agent. Investigação mostrou que era mais amplo: só o role <code>k3s-cluster</code> e o <code>nfs-ganesha</code> instalavam <code>qemu-guest-agent</code> — <code>ministack</code>, <code>floci-az</code>, <code>semaphore</code> e o novo <code>wazuh-manager</code> nunca tiveram esse passo, mesmo sendo um bug real já documentado (e corrigido) no <code>nfs-ganesha</code> em 2026-11-19 ("terraform apply" trava esperando o IP de volta sem o agente). Replicado o mesmo par de tasks nos 4 roles que faltavam.</p>
     </div>
+
+    <div class="card">
+      <div class="h">Crise de disco físico real + reconstrução completa do k8s-ci<span class="status warn">06-09/12</span></div>
+      <p>O pool <code>data02-thin</code> do Proxmox degradou de verdade (setores ruins confirmados via <code>qm-img I/O error</code>, não suspeita) — destruiu as 4 VMs do <code>k8s-ci</code> (cp/w1/w2/w3) e a <code>ministack</code>. Reconstrução completa: template cloud-init novo (<code>9000</code>, Ubuntu Server 22.04 oficial, scsi0 nativo), todas recriadas no datastore <code>DATA</code> (saudável). Tudo que rodava no cluster precisou ser reinstalado do zero: k3s, Cilium, Longhorn, Forgejo, Tekton Pipelines+Triggers+Dashboard, ClusterMesh.</p>
+      <p><b>Achado grande na recuperação do Forgejo:</b> o Postgres HA compartilhado sobrevive com metadados intactos (usuários, orgs, registros de repositório), mas o <b>conteúdo git em si e o registry de containers se perdem</b> junto com o volume do cluster destruído — sintoma: <code>git-upload-pack</code> retornava <code>200</code> com corpo vazio (nenhuma ref), <code>/branches</code> dava <code>500</code>. Recuperado sem perda real: todos os 4 repos principais (<code>k8s-labs</code>, <code>backstage</code>, <code>gitops-manifests</code>, <code>k8s-labs-diagrams</code>) tinham clone local completo — <code>DELETE</code> do registro quebrado + recriar vazio + <code>git push</code> do clone local. Mirror pro GitHub reconfigurado nos 4. Push HTTP com token simplesmente não funciona nessa versão do Forgejo (<code>forgejo/forgejo:15.0.12-rootless</code>) — resolvido com uma conta de serviço dedicada (<code>git-automation</code>, não o admin) autenticando por senha real.</p>
+    </div>
+
+    <div class="card">
+      <div class="h">Tekton Chains + Cosign<span class="status ok">reinstalado 10/12</span></div>
+      <p>Assina automaticamente qualquer <code>TaskRun</code> que emita <code>IMAGE_URL</code>/<code>IMAGE_DIGEST</code> (a Task <code>build-buildah</code>), sem Task explícita de "sign" no Pipeline. Decisão: chave estática (não keyless/Fulcio) — evita dependência de serviço público externo num homelab. A chave antiga não é recuperável (nunca tocava disco local, só existia como <code>Secret</code> no cluster destruído) — par novo gerado, qualquer imagem assinada antes da crise fica órfã.</p>
+      <p>CRDs grandes do Kyverno (ver card abaixo) ensinaram o mesmo gotcha aqui: <code>ServerSideApply</code> é necessário quando o Chains é instalado via Argo CD por causa de CRDs que excedem o limite de <code>last-applied-configuration</code>. Validado de ponta a ponta: <code>chains.tekton.dev/signed=true</code> no TaskRun, <code>cosign verify</code> confirmando a assinatura com a chave pública (<code>manifests/platform-ci/chains/cosign.pub</code>).</p>
+    </div>
+
+    <div class="card">
+      <div class="h">Argo CD estendido pra multi-cluster + Kyverno<span class="status ok">implementado 10/12</span></div>
+      <p>Decisão: consolidar o gerenciamento de Helm releases no Argo CD já existente (que roda no k8s-backstage) em vez de somar o Flux CD como segunda ferramenta GitOps — evita duas ferramentas fazendo o mesmo papel no mesmo lab. Registrado o <code>k8s-ci</code> como cluster externo (<code>argocd cluster add</code>) — primeira <code>Application</code> deste projeto com <code>destination.server</code> diferente de <code>in-cluster</code>, e primeira com fonte <b>Helm</b> (<code>source.chart</code>+<code>repoURL</code>), não <code>path</code> de manifests git.</p>
+      <p>Primeira ferramenta nesse padrão: Kyverno (core + baseline de Pod Security Standards, modo <code>Audit</code>). <b>Achado real que contraria a intenção do modo Audit</b>: o <code>failurePolicy: Fail</code> default do chart bloqueia criação de QUALQUER pod no cluster se o admission controller ficar momentaneamente indisponível — aconteceu de verdade durante um build pesado do Tekton (Kyverno reiniciou sozinho, provável pressão de memória no node), travando os passos seguintes do mesmo PipelineRun. Corrigido pra <code>failurePolicy: Ignore</code>.</p>
+    </div>
+
+    <div class="card">
+      <div class="h">Cluster k8s-tools novo + Keycloak<span class="status warn">implementado 10/12, SSO em validação</span></div>
+      <p>3º cluster k3s do lab, criado durante o planejamento do Keycloak: serviço de identidade é compartilhado, não específico de uma app — cabe melhor num cluster de ferramentas de plataforma à parte (futuro Grafana/Prometheus/Kiali também) do que dentro do k8s-backstage. CNI Flannel default por enquanto — sem necessidade de ClusterMesh, já que toda comunicação cross-cluster deste lab usa <code>Service LoadBalancer</code>/IP de nó na LAN plana, nunca rede de Pod cross-cluster.</p>
+      <p>Keycloak (Helm <code>bitnami/keycloak</code>) no ar em <code>http://192.168.15.85:8880</code> (porta <code>80</code> default colide com o Traefik do próprio k3s). Banco no Postgres HA compartilhado. Integração OIDC com o Backstage expôs dois achados de infra: a imagem bitnami foi movida pro registry <code>bitnamilegacy</code> em 2025 (override de <code>image.repository</code> necessário em qualquer chart Bitnami daqui pra frente), e a Task de build do Backstage nunca carregava <code>app-config.production.yaml</code> (só <code>app-config.yaml</code>) — corrigido, mas afetava silenciosamente qualquer config declarada só lá, incluindo o catálogo de exemplos. Backend e frontend (New Frontend System, override da extensão <code>sign-in-page</code>) prontos e buildados — validação final (sync + login real) pendente.</p>
+    </div>
   </div>
 
-  <footer>k8s-labs &middot; decisões de arquitetura, atualizado 2026-12-06 (descomissionados Renovate CronJob, Lynis e NFS-Ganesha) &middot; fatos conferidos contra <code>docs/inventario-componentes.md</code> (levantado 2026-11-25, atualizado 2026-12-01) &mdash; nenhuma divergência encontrada</footer>
+  <footer>k8s-labs &middot; decisões de arquitetura, atualizado 2026-12-11 (crise de disco físico destruiu o k8s-ci inteiro em 06-09/12, reconstruído do zero; Tekton Chains+Cosign, Kyverno e cluster k8s-tools/Keycloak novos; Argo CD estendido pra multi-cluster; Forgejo recuperado sem perda de dado) &middot; fatos conferidos contra <code>docs/inventario-componentes.md</code> &mdash; nenhuma divergência encontrada</footer>
 </div>
 </body>
 </html>
