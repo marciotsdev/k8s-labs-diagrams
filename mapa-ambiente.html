@@ -34,7 +34,7 @@
 </head>
 <body>
   <h1>Mapa do ambiente — k8s-labs</h1>
-  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-12-11 — crise de disco físico (06-09/12) destruiu o k8s-ci inteiro e a ministack, reconstruídos do zero; 3º cluster (k8s-tools) novo.</div>
+  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-12-14 — k8s-tools migrado de Flannel pro Cilium; SSO via Keycloak fechado de ponta a ponta no Backstage, Argo CD e Forgejo.</div>
 
   <div class="cluster">
     <h2>k8s-ci <span class="tag ok">ATIVO (reconstruído do zero 08-09/12)</span></h2>
@@ -79,7 +79,7 @@
     <div class="svc-row">
       <div class="svc"><div class="t">Patroni + etcd</div><div class="d">Patroni controla start/stop/promote em cada nó; etcd decide o líder via quorum</div></div>
       <div class="svc"><div class="t">HAProxy</div><div class="d">192.168.15.81:5000 (write) / :5001 (read) — endereço fixo único</div></div>
-      <div class="svc"><div class="t">Consumidores</div><div class="d">Forgejo (recriado de novo em 09/12, mesmo banco/role sobreviventes) e <b style="color:#4fd88a">Keycloak</b> (novo, 10/12). Backstage continua isolado no Postgres próprio</div></div>
+      <div class="svc"><div class="t">Consumidores</div><div class="d">Forgejo (recriado de novo em 09/12, mesmo banco/role sobreviventes, SSO via Keycloak validado 14/12) e <b style="color:#4fd88a">Keycloak</b> (novo, 10/12). Backstage continua isolado no Postgres próprio</div></div>
     </div>
   </div>
 
@@ -95,12 +95,12 @@
       <div class="node"><div class="n">k8s-backstage-w3</div><div class="ip">192.168.15.78</div></div>
     </div>
     <div class="svc-row">
-      <div class="svc"><div class="t">Argo CD</div><div class="d">https://192.168.15.71:8443. Agora gerencia 3 clusters: in-cluster, k8s-ci (Kyverno) e k8s-tools (Keycloak)</div></div>
+      <div class="svc"><div class="t">Argo CD</div><div class="d">https://192.168.15.71:8443. Agora gerencia 3 clusters: in-cluster, k8s-ci (Kyverno) e k8s-tools (Keycloak). SSO via Keycloak validado 14/12 (RBAC role:admin testado com sync real)</div></div>
       <div class="svc"><div class="t">Argo CD Image Updater</div><div class="d">write-back via Git/SSH. Achado 10/12: a Deploy Key cadastrada no Forgejo se perde a cada reinstall dele (a chave privada sobrevive, só o cadastro da pública some) — recadastrada</div></div>
-      <div class="svc"><div class="t">Backstage</div><div class="d">3 réplicas — recuperado em 10-11/12 de um ImagePullBackOff de ~3 dias (efeito colateral silencioso do rebuild do k8s-ci, registry de imagens perdido). Integração OIDC com Keycloak em validação final</div></div>
+      <div class="svc"><div class="t">Backstage</div><div class="d">3 réplicas — recuperado em 10-11/12 de um ImagePullBackOff de ~3 dias (efeito colateral silencioso do rebuild do k8s-ci, registry de imagens perdido). SSO via Keycloak <b style="color:#4fd88a">validado de ponta a ponta em 14/12</b></div></div>
       <div class="svc"><div class="t">Postgres</div><div class="d">banco dedicado deste cluster, não o Postgres HA compartilhado</div></div>
       <div class="svc"><div class="t">Ingress (Traefik)</div><div class="d">https://backstage.lab.local, TLS autoassinado</div></div>
-      <div class="svc"><div class="t">Keycloak</div><div class="d">Backend+frontend do SSO prontos e buildados (hospedado no k8s-tools, não aqui) — falta validar o login real</div><span class="tag warn">EM VALIDAÇÃO</span></div>
+      <div class="svc"><div class="t">Keycloak</div><div class="d">Backend+frontend do SSO (hospedado no k8s-tools, não aqui) — login real validado no navegador, identidade resolvida corretamente</div><span class="tag ok">VALIDADO</span></div>
       <div class="svc"><div class="t">kube-bench (CronJob x3, suspenso)</div><div class="d">mesma auditoria CIS Benchmark</div></div>
       <div class="svc"><div class="t">Crossplane</div><div class="d">confirmado intacto (nunca precisou de rebuild) — AWS/MiniStack (XS3Bucket) e Azure/floci-az (XCosmosDatabase via provider-http), ambos validados ponta a ponta</div></div>
     </div>
@@ -112,14 +112,14 @@
 
   <div class="cluster">
     <h2>k8s-tools <span class="tag ok">NOVO — 10/12</span></h2>
-    <div class="meta">3º cluster k3s do lab — ferramentas de plataforma compartilhadas (identidade + futura observability). CNI: Flannel default por enquanto (sem necessidade de ClusterMesh — toda comunicação cross-cluster do lab já usa Service LoadBalancer na LAN plana). Registrado no Argo CD</div>
+    <div class="meta">3º cluster k3s do lab — ferramentas de plataforma compartilhadas (identidade + futura observability). CNI: <b style="color:#4fd88a">Cilium</b> (migrado de Flannel em 11/12, por consistência com os outros dois clusters — sem necessidade de ClusterMesh, toda comunicação cross-cluster do lab já usa Service LoadBalancer na LAN plana). Registrado no Argo CD</div>
     <div class="nodes">
       <div class="node"><div class="n">k8s-tools-cp</div><div class="ip">192.168.15.85</div></div>
       <div class="node"><div class="n">k8s-tools-w1</div><div class="ip">192.168.15.86</div></div>
       <div class="node"><div class="n">k8s-tools-w2</div><div class="ip">192.168.15.87</div></div>
     </div>
     <div class="svc-row">
-      <div class="svc"><div class="t">Keycloak</div><div class="d">http://192.168.15.85:8880 (porta 80 colide com o Traefik do k3s). bitnami/keycloak 25.2.0 (imagem bitnamilegacy — Bitnami migrou o registry em 2025). Banco no Postgres HA compartilhado. Realm "backstage" + Client confidential criados. Funcional, integração com o Backstage em validação final</div><span class="tag ok">FUNCIONAL</span></div>
+      <div class="svc"><div class="t">Keycloak</div><div class="d">http://192.168.15.85:8880 (porta 80 colide com o Traefik do k3s). bitnami/keycloak 25.2.0 (imagem bitnamilegacy — Bitnami migrou o registry em 2025). Banco no Postgres HA compartilhado. Realm "backstage" com 3 clients (Backstage, Argo CD, Forgejo). SSO validado de ponta a ponta nas três ferramentas em 14/12</div><span class="tag ok">VALIDADO</span></div>
       <div class="svc"><div class="t">Grafana / Prometheus / Kiali</div><div class="d">planejados, não implementados ainda</div><span class="tag warn">PENDENTE</span></div>
     </div>
   </div>
@@ -162,6 +162,6 @@
     </div>
   </div>
 
-  <footer>k8s-labs — gerado via Puppeteer, 2026-12-11 (atualização 16 — crise de disco físico (06-09/12) destruiu o k8s-ci inteiro e a ministack, reconstruídos do zero; Tekton Chains+Cosign, Kyverno e cluster k8s-tools/Keycloak novos; Argo CD estendido pra multi-cluster; Forgejo/Backstage recuperados; ver docs/inventario-componentes.md)</footer>
+  <footer>k8s-labs — gerado via Puppeteer, 2026-12-14 (atualização 17 — k8s-tools migrado de Flannel pro Cilium; SSO via Keycloak fechado de ponta a ponta no Backstage, Argo CD e Forgejo; ver docs/inventario-componentes.md)</footer>
 </body>
 </html>

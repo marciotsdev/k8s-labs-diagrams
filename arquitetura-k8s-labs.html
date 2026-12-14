@@ -86,7 +86,7 @@
 
       <!-- camada fisica: Proxmox, host unico, envolve tudo -->
       <rect x="6" y="4" width="928" height="684" rx="14" fill="none" stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="6 4"/>
-      <text x="22" y="22" font-size="10.5" font-weight="700" letter-spacing="0.05em" fill="var(--muted)">PROXMOX &mdash; HOST F&Iacute;SICO &Uacute;NICO (&ldquo;pve&rdquo;, 192.168.15.7, 18 VMs, 3&ordm; cluster k8s-tools novo 10/12) &middot; https://192.168.15.7:8006</text>
+      <text x="22" y="22" font-size="10.5" font-weight="700" letter-spacing="0.05em" fill="var(--muted)">PROXMOX &mdash; HOST F&Iacute;SICO &Uacute;NICO (&ldquo;pve&rdquo;, 192.168.15.7, 18 VMs, 3 clusters k3s &mdash; k8s-tools com Cilium desde 11/12) &middot; https://192.168.15.7:8006</text>
 
       <g transform="translate(0,28)" font-family="Inter, sans-serif">
         <!-- zona platform-ops (topo, orquestra as demais) -->
@@ -411,13 +411,21 @@
     </div>
 
     <div class="card">
-      <div class="h">Cluster k8s-tools novo + Keycloak<span class="status warn">implementado 10/12, SSO em validação</span></div>
-      <p>3º cluster k3s do lab, criado durante o planejamento do Keycloak: serviço de identidade é compartilhado, não específico de uma app — cabe melhor num cluster de ferramentas de plataforma à parte (futuro Grafana/Prometheus/Kiali também) do que dentro do k8s-backstage. CNI Flannel default por enquanto — sem necessidade de ClusterMesh, já que toda comunicação cross-cluster deste lab usa <code>Service LoadBalancer</code>/IP de nó na LAN plana, nunca rede de Pod cross-cluster.</p>
-      <p>Keycloak (Helm <code>bitnami/keycloak</code>) no ar em <code>http://192.168.15.85:8880</code> (porta <code>80</code> default colide com o Traefik do próprio k3s). Banco no Postgres HA compartilhado. Integração OIDC com o Backstage expôs dois achados de infra: a imagem bitnami foi movida pro registry <code>bitnamilegacy</code> em 2025 (override de <code>image.repository</code> necessário em qualquer chart Bitnami daqui pra frente), e a Task de build do Backstage nunca carregava <code>app-config.production.yaml</code> (só <code>app-config.yaml</code>) — corrigido, mas afetava silenciosamente qualquer config declarada só lá, incluindo o catálogo de exemplos. Backend e frontend (New Frontend System, override da extensão <code>sign-in-page</code>) prontos e buildados — validação final (sync + login real) pendente.</p>
+      <div class="h">Cluster k8s-tools novo + Keycloak<span class="status ok">implementado 10/12, CNI migrado pro Cilium 11/12</span></div>
+      <p>3º cluster k3s do lab, criado durante o planejamento do Keycloak: serviço de identidade é compartilhado, não específico de uma app — cabe melhor num cluster de ferramentas de plataforma à parte (futuro Grafana/Prometheus/Kiali também) do que dentro do k8s-backstage. CNI migrado de Flannel pro Cilium em 11/12 (consistência com os outros dois clusters) — sem necessidade de ClusterMesh, já que toda comunicação cross-cluster deste lab usa <code>Service LoadBalancer</code>/IP de nó na LAN plana, nunca rede de Pod cross-cluster. Migração mais acidentada das três feitas no lab: 4 bugs reais em cadeia (agents nunca reiniciados deixando o Flannel sobreviver nos workers, containerd não injetando o path do CNI mesmo sem gVisor — achado novo, diferente do gotcha já catalogado pro k8s-ci —, resíduo de iptables do <code>kube-router</code> bloqueando egress com IPs antigos, e um pod preso num sandbox zumbi mascarado como <code>Running</code>).</p>
+      <p>Keycloak (Helm <code>bitnami/keycloak</code>) no ar em <code>http://192.168.15.85:8880</code> (porta <code>80</code> default colide com o Traefik do próprio k3s). Banco no Postgres HA compartilhado. A imagem bitnami foi movida pro registry <code>bitnamilegacy</code> em 2025 (override de <code>image.repository</code> necessário em qualquer chart Bitnami daqui pra frente). <code>KC_CACHE: local</code> — réplica única não precisa de cache distribuído via JGroups (sem isso, todo boot perdia ~20s tentando formar cluster com um pod anterior inexistente).</p>
+    </div>
+
+    <div class="card">
+      <div class="h">SSO via Keycloak fechado de ponta a ponta<span class="status ok">implementado 13-14/12</span></div>
+      <p>Backstage, Argo CD e Forgejo autenticando contra o mesmo realm <code>backstage</code> do Keycloak — login real testado nas três, não só configuração. Cada integração exigiu um achado de infra diferente, nenhuma foi "só seguir a doc":</p>
+      <p><b>Backstage</b>: a Task de build nunca carregava <code>app-config.production.yaml</code> (só <code>app-config.yaml</code>) — corrigido, mas afetava silenciosamente qualquer config declarada só lá, incluindo o catálogo de exemplos. No frontend (New Frontend System), a tela de login customizada precisava de uma <code>ApiRef</code> OAuth2 criada na mão (não existe uma pronta pra OIDC genérico, só por provider conhecido) e do formato certo de <code>params</code> no <code>ApiBlueprint.make</code> — passar o objeto direto em vez do callback documentado não dá erro de build, só quebra em runtime. Por fim, faltava <code>auth.session.secret</code> no backend — sem isso, o middleware de sessão que o fluxo OAuth exige nunca liga.</p>
+      <p><b>Argo CD</b>: suporte nativo a <code>oidc.config</code>, sem precisar de Dex. RBAC por e-mail não funcionava até descobrir que o Argo CD só confere a claim <code>groups</code> do token por padrão — precisa de <code>scopes: '[groups, email]'</code> explícito no <code>argocd-rbac-cm</code>. Validado com sync real de uma Application, não só login.</p>
+      <p><b>Forgejo</b>: sem API REST pra fontes de autenticação — só via CLI (<code>forgejo admin auth add-oauth</code>, rodado dentro do pod). Primeiro login via Keycloak cria a conta local automaticamente, sem passo manual extra.</p>
     </div>
   </div>
 
-  <footer>k8s-labs &middot; decisões de arquitetura, atualizado 2026-12-11 (crise de disco físico destruiu o k8s-ci inteiro em 06-09/12, reconstruído do zero; Tekton Chains+Cosign, Kyverno e cluster k8s-tools/Keycloak novos; Argo CD estendido pra multi-cluster; Forgejo recuperado sem perda de dado) &middot; fatos conferidos contra <code>docs/inventario-componentes.md</code> &mdash; nenhuma divergência encontrada</footer>
+  <footer>k8s-labs &middot; decisões de arquitetura, atualizado 2026-12-14 (SSO via Keycloak fechado de ponta a ponta no Backstage, Argo CD e Forgejo; k8s-tools migrado de Flannel pro Cilium) &middot; fatos conferidos contra <code>docs/inventario-componentes.md</code> &mdash; nenhuma divergência encontrada</footer>
 </div>
 </body>
 </html>
