@@ -63,6 +63,17 @@
   .transition .line { flex: 1; max-width: 220px; height: 1px; background: #3a4f6b; position: relative; }
   .transition .line::after { content: "\25BC"; position: absolute; right: -4px; top: -7px; color: #3a4f6b; font-size: 11px; }
   footer { color: #5a6b85; font-size: 11px; margin-top: 10px; }
+  .glossary {
+    border: 1px solid #233249;
+    border-radius: 12px;
+    padding: 16px 22px;
+    margin-top: 6px;
+    background: #0f1826;
+  }
+  .glossary h2 { margin: 0 0 10px; font-size: 15px; color: var(--ink); }
+  .glossary dl { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; margin: 0; font-size: 12px; }
+  .glossary dt { color: var(--accent-text); font-weight: 700; }
+  .glossary dd { margin: 0; color: var(--muted); line-height: 1.4; }
   svg text { font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
 </style>
 </head>
@@ -271,6 +282,20 @@
     </svg>
   </div>
 
-  <footer>k8s-labs — gerado via Puppeteer, atualização 2026-12-15 (observabilidade centralizada implementada no k8s-tools — Prometheus+Grafana+Hubble, ver mapa do ambiente/arquitetura. Histórico: 14/12 SSO via Keycloak fechado de ponta a ponta no Backstage, Argo CD e Forgejo; k8s-tools migrado de Flannel pro Cilium. Base: docs/inventario-componentes.md)</footer>
+  <div class="glossary">
+    <h2>Glossário de siglas</h2>
+    <dl>
+      <dt>SAST</dt><dd>Static Application Security Testing — análise do código-fonte em si, sem executar a aplicação (aqui, Semgrep).</dd>
+      <dt>SCA</dt><dd>Software Composition Analysis — varredura das dependências de terceiros (bibliotecas) em busca de CVEs conhecidas (aqui, Trivy, modo filesystem).</dd>
+      <dt>SBOM</dt><dd>Software Bill of Materials — inventário formal de tudo que compõe a imagem final (pacotes, versões, licenças), em formato CycloneDX (aqui, gerado pelo Syft).</dd>
+      <dt>DAST</dt><dd>Dynamic Application Security Testing — ataque real contra a aplicação já rodando, de fora pra dentro (aqui, OWASP ZAP baseline scan).</dd>
+      <dt>IaC</dt><dd>Infrastructure as Code — infraestrutura descrita como manifesto/código versionado (aqui, os manifests Kubernetes e playbooks Ansible do próprio laboratório, auditados pelo Checkov).</dd>
+      <dt>CVE</dt><dd>Common Vulnerabilities and Exposures — identificador público padronizado de uma vulnerabilidade de segurança conhecida.</dd>
+      <dt>TLS</dt><dd>Transport Layer Security — criptografia da conexão entre cliente e servidor (aqui, terminada no Ingress via Traefik).</dd>
+      <dt>SSH</dt><dd>Secure Shell — protocolo usado pelo Argo CD Image Updater pra autenticar o commit de write-back no repositório gitops-manifests.</dd>
+    </dl>
+  </div>
+
+  <footer>k8s-labs — gerado via Puppeteer, atualização 2026-12-15 (observabilidade centralizada implementada no k8s-tools — Prometheus+Grafana+Hubble, ver mapa do ambiente/arquitetura; glossário de siglas adicionado. Histórico: 14/12 SSO via Keycloak fechado de ponta a ponta no Backstage, Argo CD e Forgejo; k8s-tools migrado de Flannel pro Cilium. Base: docs/inventario-componentes.md)</footer>
 </body>
 </html>
