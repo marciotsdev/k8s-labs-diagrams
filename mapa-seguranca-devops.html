@@ -39,7 +39,7 @@
 </head>
 <body>
   <h1>Mapa de cobertura de segurança — ciclo DevOps</h1>
-  <div class="sub">Cada ferramenta de segurança/qualidade do k8s-labs (implementada ou planejada) posicionada no estágio do ciclo DevOps onde ela realmente atua — mesmo exercício de clareza que o fluxo de entrega (Forgejo→Tekton→Argo CD→Crossplane) já tinha, agora aplicado à cobertura de segurança como um todo. Objetivo: qualquer ferramenta nova precisa "provar" que ocupa um espaço vazio antes de entrar, em vez de só somar mais uma peça. Baseado no ciclo de 8 estágios (Plan→Code→Build→Test→Release→Deploy→Operate→Monitor). Gerado 2026-11-24, atualizado 2026-12-14 (SSO via Keycloak fechado de ponta a ponta — Backstage, Argo CD e Forgejo).</div>
+  <div class="sub">Cada ferramenta de segurança/qualidade do k8s-labs (implementada ou planejada) posicionada no estágio do ciclo DevOps onde ela realmente atua — mesmo exercício de clareza que o fluxo de entrega (Forgejo→Tekton→Argo CD→Crossplane) já tinha, agora aplicado à cobertura de segurança como um todo. Objetivo: qualquer ferramenta nova precisa "provar" que ocupa um espaço vazio antes de entrar, em vez de só somar mais uma peça. Baseado no ciclo de 8 estágios (Plan→Code→Build→Test→Release→Deploy→Operate→Monitor). Gerado 2026-11-24, atualizado 2026-12-15 (Prometheus+Grafana e Hubble fecham o estágio Monitor).</div>
   <div class="legend">
     <span><span class="dot" style="background:var(--ok-text)"></span>implementado</span>
     <span><span class="dot" style="background:var(--warn-text)"></span>planejado/pendente</span>
@@ -122,11 +122,12 @@
     <div class="row">
       <div class="tool"><div class="t">Wazuh Indexer + Dashboard</div><div class="d">Log centralizado (fork do OpenSearch) + correlação/alertas — https://192.168.15.80, substitui o Loki/Fluent Bit planejado</div><span class="tag ok">FEITO 24/11</span></div>
       <div class="tool subst"><div class="t">Loki + Fluent Bit</div><div class="d">Log centralizado — substituído pelo Wazuh Indexer antes mesmo de ser implementado</div><span class="tag sub">SUBSTITUÍDO →</span></div>
-      <div class="tool"><div class="t">Prometheus + Grafana</div><div class="d">Métricas — endereça o achado de RAM das VMs perto do limite, hoje só visível via Proxmox manual</div><span class="tag warn">PENDENTE</span></div>
+      <div class="tool"><div class="t">Prometheus + Grafana</div><div class="d">Métricas centralizadas no k8s-tools, coleta estendida pros 3 clusters (node-exporter+kube-state-metrics remotos) — endereça o achado de RAM das VMs perto do limite</div><span class="tag ok">FEITO 15/12</span></div>
+      <div class="tool"><div class="t">Hubble</div><div class="d">Mapa de dependência entre serviços + tráfego L3/L7 via eBPF, nativo do Cilium — substitui o Kiali (exigiria service mesh real, Istio já descartado por desproporção)</div><span class="tag ok">FEITO 15/12</span></div>
       <div class="tool"><div class="t">OTel (tracing)</div><div class="d">Baixa prioridade — exige instrumentar o Backstage, só depois de Loki/Prometheus (agora Wazuh/Prometheus)</div><span class="tag warn">PENDENTE</span></div>
     </div>
   </div>
 
-  <footer>k8s-labs — mapa de cobertura de segurança vs. ciclo DevOps, 2026-11-24 (atualização 2026-12-14: SSO via Keycloak fechado de ponta a ponta no Backstage, Argo CD e Forgejo, identidade centralizada substituindo login local isolado por ferramenta. Histórico: 06-09/12 crise de disco física real destruiu o k8s-ci inteiro, reconstruído; 10/12 Kyverno aplicado de verdade via Argo CD multi-cluster; 02/12 Falco+DAST automático; 03/12 e 05/12 Crossplane AWS/Azure; 06/12 Lynis/Renovate descomissionados). Ver <b>fluxo de entrega</b>, <b>mapa do ambiente</b> e <b>arquitetura</b> pros outros ângulos do mesmo ambiente.</footer>
+  <footer>k8s-labs — mapa de cobertura de segurança vs. ciclo DevOps, 2026-11-24 (atualização 2026-12-15: Prometheus+Grafana centralizados no k8s-tools coletando os 3 clusters, Hubble substitui o Kiali nos 3 clusters — fecha o estágio Monitor. Histórico: 14/12 SSO via Keycloak fechado de ponta a ponta no Backstage, Argo CD e Forgejo; 06-09/12 crise de disco física real destruiu o k8s-ci inteiro, reconstruído; 10/12 Kyverno aplicado de verdade via Argo CD multi-cluster; 02/12 Falco+DAST automático; 03/12 e 05/12 Crossplane AWS/Azure; 06/12 Lynis/Renovate descomissionados). Ver <b>fluxo de entrega</b>, <b>mapa do ambiente</b> e <b>arquitetura</b> pros outros ângulos do mesmo ambiente.</footer>
 </body>
 </html>

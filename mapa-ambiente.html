@@ -34,7 +34,7 @@
 </head>
 <body>
   <h1>Mapa do ambiente — k8s-labs</h1>
-  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-12-14 — k8s-tools migrado de Flannel pro Cilium; SSO via Keycloak fechado de ponta a ponta no Backstage, Argo CD e Forgejo.</div>
+  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-12-15 — observabilidade centralizada (Prometheus+Grafana no k8s-tools, Hubble nos 3 clusters no lugar do Kiali).</div>
 
   <div class="cluster">
     <h2>k8s-ci <span class="tag ok">ATIVO (reconstruído do zero 08-09/12)</span></h2>
@@ -120,7 +120,8 @@
     </div>
     <div class="svc-row">
       <div class="svc"><div class="t">Keycloak</div><div class="d">http://192.168.15.85:8880 (porta 80 colide com o Traefik do k3s). bitnami/keycloak 25.2.0 (imagem bitnamilegacy — Bitnami migrou o registry em 2025). Banco no Postgres HA compartilhado. Realm "backstage" com 3 clients (Backstage, Argo CD, Forgejo). SSO validado de ponta a ponta nas três ferramentas em 14/12</div><span class="tag ok">VALIDADO</span></div>
-      <div class="svc"><div class="t">Grafana / Prometheus / Kiali</div><div class="d">planejados, não implementados ainda</div><span class="tag warn">PENDENTE</span></div>
+      <div class="svc"><div class="t">Prometheus / Grafana</div><div class="d">http://192.168.15.85:9090 / :3000 (kube-prometheus-stack, via Argo CD, 15/12). Coleta centralizada dos 3 clusters via node-exporter+kube-state-metrics remotos (additionalScrapeConfigs)</div><span class="tag ok">VALIDADO</span></div>
+      <div class="svc"><div class="t">Hubble</div><div class="d">substitui o Kiali do plano original — Kiali exige service mesh real, Istio já descartado por desproporção. Nativo do Cilium, habilitado nos 3 clusters em 15/12 (mapa de dependência + tráfego L3/L7 via eBPF)</div><span class="tag ok">VALIDADO</span></div>
     </div>
   </div>
 
@@ -162,6 +163,6 @@
     </div>
   </div>
 
-  <footer>k8s-labs — gerado via Puppeteer, 2026-12-14 (atualização 17 — k8s-tools migrado de Flannel pro Cilium; SSO via Keycloak fechado de ponta a ponta no Backstage, Argo CD e Forgejo; ver docs/inventario-componentes.md)</footer>
+  <footer>k8s-labs — gerado via Puppeteer, 2026-12-15 (atualização 18 — Prometheus+Grafana centralizados no k8s-tools, coletando os 3 clusters; Hubble substitui o Kiali nos 3 clusters; ver docs/inventario-componentes.md)</footer>
 </body>
 </html>
