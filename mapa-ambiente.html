@@ -34,7 +34,7 @@
 </head>
 <body>
   <h1>Mapa do ambiente — k8s-labs</h1>
-  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-12-15 — observabilidade centralizada (Prometheus+Grafana no k8s-tools, Hubble nos 3 clusters no lugar do Kiali).</div>
+  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-12-16 — Gravitee APIM completo no k8s-tools (Gateway+Management API+Console+Portal) + MongoDB standalone (mongodb-shared, 3 nós) como backend.</div>
 
   <div class="cluster">
     <h2>k8s-ci <span class="tag ok">ATIVO (reconstruído do zero 08-09/12)</span></h2>
@@ -122,6 +122,21 @@
       <div class="svc"><div class="t">Keycloak</div><div class="d">http://192.168.15.85:8880 (porta 80 colide com o Traefik do k3s). bitnami/keycloak 25.2.0 (imagem bitnamilegacy — Bitnami migrou o registry em 2025). Banco no Postgres HA compartilhado. Realm "backstage" com 3 clients (Backstage, Argo CD, Forgejo). SSO validado de ponta a ponta nas três ferramentas em 14/12</div><span class="tag ok">VALIDADO</span></div>
       <div class="svc"><div class="t">Prometheus / Grafana</div><div class="d">http://192.168.15.85:9090 / :3000 (kube-prometheus-stack, via Argo CD, 15/12). Coleta centralizada dos 3 clusters via node-exporter+kube-state-metrics remotos (additionalScrapeConfigs)</div><span class="tag ok">VALIDADO</span></div>
       <div class="svc"><div class="t">Hubble</div><div class="d">substitui o Kiali do plano original — Kiali exige service mesh real, Istio já descartado por desproporção. Nativo do Cilium, habilitado nos 3 clusters em 15/12 (mapa de dependência + tráfego L3/L7 via eBPF)</div><span class="tag ok">VALIDADO</span></div>
+      <div class="svc"><div class="t">Gravitee APIM</div><div class="d">Console http://gravitee.lab.local:8002, Developer Portal :8003, Gateway :82, Management API :83 — core completo via Argo CD, 16/12. Backend MongoDB standalone (ver mongodb-shared). GKO (Kubernetes Operator) fica pra depois, por decisão de escopo</div><span class="tag ok">VALIDADO</span></div>
+    </div>
+  </div>
+
+  <div class="cluster">
+    <h2>mongodb-shared (replica set) <span class="tag ok">NOVO — 16/12</span></h2>
+    <div class="meta">backend do Gravitee APIM — 3 nós standalone, <b style="color:#4fd88a">fora de qualquer cluster k8s</b> de propósito (só metadado de configuração do Gateway, não dado de produção crítico, um operator clusterizado seria desproporcional). Percona Server for MongoDB 7.0 (não mongodb-org — licença AGPLv3 real), disco de dados dedicado formatado XFS (recomendação oficial pro WiredTiger). Nomeado "shared" de propósito — não necessariamente fica dedicado só ao Gravitee no futuro</div>
+    <div class="nodes">
+      <div class="node"><div class="n">mongodb-shared-1</div><div class="ip">192.168.15.88</div></div>
+      <div class="node"><div class="n">mongodb-shared-2</div><div class="ip">192.168.15.89 (Primary)</div></div>
+      <div class="node"><div class="n">mongodb-shared-3</div><div class="ip">192.168.15.90</div></div>
+    </div>
+    <div class="svc-row">
+      <div class="svc"><div class="t">Replica set rs0</div><div class="d">driver do MongoDB é replica-set aware nativamente — não precisa de HAProxy na frente, diferente do Postgres</div></div>
+      <div class="svc"><div class="t">Autenticação</div><div class="d">keyFile compartilhado entre os 3 nós + usuários admin/gravitee, bootstrap em 2 fases pra não esbarrar na localhost exception do próprio MongoDB</div></div>
     </div>
   </div>
 
@@ -163,6 +178,6 @@
     </div>
   </div>
 
-  <footer>k8s-labs — gerado via Puppeteer, 2026-12-15 (atualização 18 — Prometheus+Grafana centralizados no k8s-tools, coletando os 3 clusters; Hubble substitui o Kiali nos 3 clusters; ver docs/inventario-componentes.md)</footer>
+  <footer>k8s-labs — gerado via Puppeteer, 2026-12-16 (atualização 19 — Gravitee APIM completo no k8s-tools, MongoDB standalone (mongodb-shared) como backend; ver docs/inventario-componentes.md)</footer>
 </body>
 </html>
