@@ -34,7 +34,7 @@
 </head>
 <body>
   <h1>Mapa do ambiente — k8s-labs</h1>
-  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-12-16 — Gravitee APIM completo no k8s-tools (Gateway+Management API+Console+Portal) + MongoDB standalone (mongodb-shared, 3 nós) como backend.</div>
+  <div class="sub">Topologia real dos clusters/VMs do lab, segmentada por responsabilidade (não por rede — todas as VMs rodam no mesmo host físico Proxmox "pve" (192.168.15.7, https://192.168.15.7:8006), na mesma LAN plana 192.168.15.0/24). Verde = funcionando de verdade; amarelo = pendente. Atualizado 2026-12-17 — DNS local (CoreDNS) + PKI/cofre de segredos (Infisical) + TLS real (cert-manager) na VM docker-standalone; Gravitee APIM recuperado por completo após incidente real no MongoDB.</div>
 
   <div class="cluster">
     <h2>k8s-ci <span class="tag ok">ATIVO (reconstruído do zero 08-09/12)</span></h2>
@@ -99,7 +99,9 @@
       <div class="svc"><div class="t">Argo CD Image Updater</div><div class="d">write-back via Git/SSH. Achado 10/12: a Deploy Key cadastrada no Forgejo se perde a cada reinstall dele (a chave privada sobrevive, só o cadastro da pública some) — recadastrada</div></div>
       <div class="svc"><div class="t">Backstage</div><div class="d">3 réplicas — recuperado em 10-11/12 de um ImagePullBackOff de ~3 dias (efeito colateral silencioso do rebuild do k8s-ci, registry de imagens perdido). SSO via Keycloak <b style="color:#4fd88a">validado de ponta a ponta em 14/12</b></div></div>
       <div class="svc"><div class="t">Postgres</div><div class="d">banco dedicado deste cluster, não o Postgres HA compartilhado</div></div>
-      <div class="svc"><div class="t">Ingress (Traefik)</div><div class="d">https://backstage.lab.local, TLS autoassinado</div></div>
+      <div class="svc"><div class="t">Ingress (Traefik)</div><div class="d">https://backstage.lab.local — TLS <b style="color:#4fd88a">real validado em 17/12</b> (antes autoassinado/efêmero, travava os assets estáticos no navegador)</div><span class="tag ok">VALIDADO</span></div>
+      <div class="svc"><div class="t">Dashboard do Traefik</div><div class="d">https://traefik.lab.local/dashboard/ — novo em 17/12, reaproveita o entrypoint websecure já exposto, sem Service novo</div><span class="tag ok">VALIDADO</span></div>
+      <div class="svc"><div class="t">cert-manager + infisical-issuer</div><div class="d">Novo em 17/12 — emite certificados reais via PKI do Infisical (ClusterIssuer infisical-lab-local), substitui o certificado efêmero do Traefik pros hosts backstage.lab.local e traefik.lab.local</div><span class="tag ok">VALIDADO</span></div>
       <div class="svc"><div class="t">Keycloak</div><div class="d">Backend+frontend do SSO (hospedado no k8s-tools, não aqui) — login real validado no navegador, identidade resolvida corretamente</div><span class="tag ok">VALIDADO</span></div>
       <div class="svc"><div class="t">kube-bench (CronJob x3, suspenso)</div><div class="d">mesma auditoria CIS Benchmark</div></div>
       <div class="svc"><div class="t">Crossplane</div><div class="d">confirmado intacto (nunca precisou de rebuild) — AWS/MiniStack (XS3Bucket) e Azure/floci-az (XCosmosDatabase via provider-http), ambos validados ponta a ponta</div></div>
@@ -141,6 +143,18 @@
   </div>
 
   <div class="cluster">
+    <h2>docker-standalone <span class="tag ok">NOVO — 17/12</span></h2>
+    <div class="meta">VM genérica pra qualquer serviço via Docker fora de qualquer cluster k8s — deliberadamente apartada, de propósito: não amarrar a resolução de nome/segredos do lab inteiro à saúde de um cluster k8s instável (já tivemos incidentes reais neste projeto). Redimensionada no mesmo dia (2 vCPU/3GB → 4 vCPU/8GB) pra caber o Infisical</div>
+    <div class="nodes">
+      <div class="node"><div class="n">docker-standalone</div><div class="ip">192.168.15.91</div></div>
+    </div>
+    <div class="svc-row">
+      <div class="svc"><div class="t">CoreDNS</div><div class="d">zona lab.local, round-robin real entre os nós de cada Service LoadBalancer dos 3 clusters — DNS local do lab, configuração manual por dispositivo (decisão de escopo: não apontar o DHCP do roteador)</div><span class="tag ok">VALIDADO</span></div>
+      <div class="svc"><div class="t">Infisical</div><div class="d">http://infisical.lab.local — PKI (Certificate Manager, CA própria k8s-labs-root-ca) + cofre de segredos. Postgres reaproveitado do postgres-shared. Decisão deliberada mesmo com o infisical-issuer ainda imaturo (case de portfólio)</div><span class="tag ok">VALIDADO</span></div>
+    </div>
+  </div>
+
+  <div class="cluster">
     <h2>platform-ops <span class="tag ok">ATIVO</span></h2>
     <div class="meta">manutenção da infraestrutura — 1 VM</div>
     <div class="nodes">
@@ -178,6 +192,6 @@
     </div>
   </div>
 
-  <footer>k8s-labs — gerado via Puppeteer, 2026-12-16 (atualização 19 — Gravitee APIM completo no k8s-tools, MongoDB standalone (mongodb-shared) como backend; ver docs/inventario-componentes.md)</footer>
+  <footer>k8s-labs — gerado via Puppeteer, 2026-12-17 (atualização 20 — DNS local, PKI/cofre de segredos via Infisical, TLS real via cert-manager, dashboard do Traefik, recuperação completa do Gravitee; ver docs/inventario-componentes.md)</footer>
 </body>
 </html>
